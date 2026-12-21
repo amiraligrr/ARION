@@ -1,6 +1,6 @@
 # Identity & Login with ARION
 
-ARION provides central end-user accounts and an OAuth 2.0 / OpenID Connect provider for the Amiraligrr Android ecosystem. End-user accounts are **not** owner/admin accounts — they can never access `/api/v1/auth/*` or any owner console endpoint.
+ARION provides central end-user accounts and an OAuth 2.0 / OpenID Connect provider for the Android apps covered by ARION. End-user accounts are **not** owner/admin accounts — they can never access `/api/v1/auth/*` or any owner console endpoint.
 
 ## 1. Authentication domains
 

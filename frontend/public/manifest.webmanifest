@@ -1,0 +1,17 @@
+{
+  "name": "ARION — Applications covered by ARION",
+  "short_name": "ARION",
+  "description": "Shared account, progress and support layer for applications covered by ARION.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/brand/arion-logo-128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/brand/arion-logo-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/brand/arion-logo-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

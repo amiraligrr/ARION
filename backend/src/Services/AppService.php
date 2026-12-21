@@ -15,7 +15,7 @@ final class AppService
     public const MODULES = [
         'analytics' => ['label' => 'Analytics & Events', 'description' => 'Session tracking, event collection, installations and analytics.'],
         'records' => ['label' => 'Dynamic Records', 'description' => 'Schema-validated custom record storage.'],
-        'our_apps' => ['label' => 'Our Apps', 'description' => 'Official catalog of Amiraligrr applications.'],
+        'our_apps' => ['label' => 'Our Apps', 'description' => 'Official catalog of applications covered by ARION.'],
         'ads' => ['label' => 'Internal Ads', 'description' => 'Private cross-promotion campaigns (independent from Tapsell).'],
         'remote_config' => ['label' => 'Remote Config', 'description' => 'Feature flags, settings and maintenance mode without new APKs.'],
         'branding' => ['label' => 'ARION Branding', 'description' => 'Official "Powered by ARION" branding components.'],

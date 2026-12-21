@@ -8,13 +8,13 @@
 
 **founded by Amiraligrr , for everyone , everywhere**
 
-A private, single-owner infrastructure platform **and connected user ecosystem** that powers every Android application built by Amiraligrr.
+A private, single-owner platform **and connected account layer** for the Android applications covered by ARION.
 
 [![Owner](https://img.shields.io/badge/owner-Amiraligrr-8b5cf6?style=flat-square)](https://github.com/amiraligrr)
 [![Platform](https://img.shields.io/badge/platform-private%20ecosystem-6366f1?style=flat-square)](#ownership-model)
 [![Backend](https://img.shields.io/badge/backend-PHP%208.3%2B%20%C2%B7%20MariaDB-38bdf8?style=flat-square)](#architecture)
 [![Identity](https://img.shields.io/badge/identity-OAuth%202.0%20%2B%20OIDC%20PKCE-a855f7?style=flat-square)](#identity--login-with-arion)
-[![Dashboard](https://img.shields.io/badge/dashboard-Next.js%20%C2%B7%20Design%20System%20v1.0-a855f7?style=flat-square)](#architecture)
+[![Dashboard](https://img.shields.io/badge/dashboard-Next.js%20%C2%B7%20Design%20System%20v1.1-a855f7?style=flat-square)](#architecture)
 [![SDK](https://img.shields.io/badge/SDK-Kotlin%20%C2%B7%20Android-34d399?style=flat-square)](#android-sdk)
 
 </div>
@@ -23,7 +23,7 @@ A private, single-owner infrastructure platform **and connected user ecosystem**
 
 ## What is ARION?
 
-ARION replaces the need to build a separate backend, database, admin panel, analytics pipeline, remote configuration system, identity provider, support desk and cross-promotion network for every Android application. The owner registers an application once inside ARION and the platform provisions everything the application needs:
+ARION is the shared account, progress and support layer for the applications covered by it. Only Android applications owned and built by Amiraligrr are covered — ARION is not a public developer platform, store or marketplace. The owner registers an application once inside ARION and the platform provisions everything the application needs:
 
 - **Unique App ID** (`app_…`) and package identity
 - **Public client API key** safe to embed in the Android APK
@@ -128,7 +128,7 @@ See [`branding/BRANDING.md`](branding/BRANDING.md) for the complete visual ident
 | Layer | Technology |
 | --- | --- |
 | Public site, portal & owner console | Next.js (App Router) · React · TypeScript · Tailwind CSS v4 · Recharts · Lucide icons · react-markdown |
-| Design system | **ARION Design System v1.0** — semantic tokens, glass surfaces, pre-paint theme/language script, EN/FA RTL/LTR, dark/light/system |
+| Design system | **ARION Design System v1.1 (Signal / Editorial)** — obsidian & bone tokens, hairline grid, restrained violet accent, pre-paint theme/language script, EN/FA RTL/LTR, dark/light/system |
 | Delivery | Server mode for local development; **static export** (`out/`) for PHP + SQL shared hosting — talks to the API on the same origin |
 | Backend | PHP 8.3+ (tested on PHP 8.3 and 8.5) · modular MVC-style architecture · no framework or Composer runtime dependency needed |
 | Database | MariaDB 10.3+ / MySQL 8+ (tested on MariaDB 10.3.39 and MariaDB 10.11) · PDO with native prepared statements |
@@ -227,7 +227,7 @@ Private cross-promotion for the owner's own applications — completely separate
 - **Tapsell separation**: placement routing is stored in Remote Config (`ad_placements`, e.g. `home_banner → tapsell`, `home_native → arion`). Tapsell banners, rewarded videos and reward verification remain owned by the official Tapsell SDK. ARION never fakes a rewarded video or reward confirmation. If ARION ads are unavailable, the host app continues normally.
 
 ### 6. Our Apps & public catalog
-The official catalog of all Amiraligrr applications: name, description, icon, category, version, release status (`released`, `beta`, `coming_soon`, `hidden`), catalog visibility, sort order, Myket/Bazaar/website links. Managed from **Our Apps** and served to SDK clients via `GET /api/v1/sdk/our-apps` (only active, listed, non-hidden apps). The public landing page uses `GET /api/v1/public/apps` (no authentication, published apps only).
+The official catalog of all applications covered by ARION: name, description, icon, category, version, release status (`released`, `beta`, `coming_soon`, `hidden`), catalog visibility, sort order, Myket/Bazaar/website links. Managed from **Our Apps** and served to SDK clients via `GET /api/v1/sdk/our-apps` (only active, listed, non-hidden apps). The public landing page uses `GET /api/v1/public/apps` (no authentication, published apps only).
 
 ### 7. Remote Configuration
 Feature flags, maintenance mode, messages, branding presentation, ad placement routing, identity login toggle, numeric/text/JSON values — versioned, validated, with full change history (who/when/previous → new). Each change increments the application's `config_version`; SDK responses carry an `ETag` (`If-None-Match` → `304`). SDKs cache the last valid configuration and fall back to safe defaults when offline.
@@ -603,9 +603,9 @@ Full guide: [`docs/deployment.md`](docs/deployment.md) · Backup/restore: [`docs
 
 ## Dashboard & frontend experience
 
-- **ARION Design System v1.0**: semantic palette tokens, layered glass surfaces (`.ds-glass`, `.ds-glass-strong`), gradient borders, controlled aurora/orb glows, consistent controls, data display and feedback components, pre-paint theme/language script (no flash on load).
+- **ARION Design System v1.1 — Signal / Editorial**: obsidian & bone semantic tokens, hairline grid, flat bordered surfaces, numbered editorial sections, one restrained violet accent and a warm-paper light theme. Glowing orbs, neon gradients and glassmorphism were removed; pre-paint theme/language script prevents flashing.
 - **Three connected surfaces**:
-  - **Public landing `/`** — hero, exact platform branding, live published app catalog from `/public/apps`, ecosystem feature overview, Login with ARION explanation and developer endpoints, sign-in / create-account CTAs.
+  - **Public landing `/`** — consumer-focused overview: “One account for every app covered by ARION”, live published app catalog from `/public/apps`, account benefits, how it works and sign-in/create-account CTAs. No developer section, code or technical endpoints; official attribution appears once in the footer. Full SEO metadata, Open Graph/Twitter image, JSON-LD, sitemap, robots and web manifest included.
   - **ARION User Portal `/portal/*`** — 9 sections: Overview · Connected apps · Activity · Achievements · Points · Leaderboard · Support · Profile & privacy · Security; desktop sidebar + mobile bottom navigation; EN/FA, RTL/LTR, dark/light/system.
   - **Owner Console `/owner/*`** — all existing pages upgraded plus **ARION Accounts**, **SSO & OAuth**, **Consents**, **Gamification** (achievements, point rules, ledger, adjustments, leaderboard, snapshots) and **Support Center**; overview includes ecosystem identity metrics; notification links point to the new routes.
 - **Account flows `/account/*`** — multi-step registration with phone lookup + OTP + verification + profile + password + privacy, login with return-to-OAuth handling, forgot password with OTP, and OAuth consent screen showing exact app + scope descriptions.
@@ -663,14 +663,21 @@ Status of verification is recorded in [`docs/testing.md`](docs/testing.md). Only
 | Original platform (89 routes): owner auth, apps, analytics, ingestion, dynamic records, schema engine, internal ads, catalog, remote config, health, logs, settings, backups, jobs, AI instructions | **Implemented & preserved** — existing smoke/security suite passes locally; upgrade is additive |
 | Central ARION accounts, SMS adapter, OAuth 2.0/OIDC PKCE, consents, token rotation/reuse detection, JWKS, pairwise subjects | **Implemented** — local e2e suite (`tests/identity_oauth_test.py`) passes 125/125 checks with dev log SMS provider |
 | Gamification (achievements, point rules, ledger, opt-in leaderboard, snapshots) & Central Support (tickets, messages, private attachments) | **Implemented** — covered by the identity/OAuth e2e suite and owner console pages |
-| Frontend upgrade: ARION Design System v1.0, public landing, `/account/*`, `/portal/*`, `/owner/*` move + 5 new owner sections | **Implemented & verified** — strict TypeScript passes, static export builds 37 HTML pages; 44-check Playwright crawl passes locally in EN/FA desktop+mobile (registration, 9 portal pages, ticket flow, consent screen, 18 owner routes); live owner routes verified |
+| Frontend: Signal / Editorial design system, consumer landing (no developer section), SEO, `/account/*`, `/portal/*`, `/owner/*` + 5 new owner sections | **Implemented & verified** — strict TypeScript passes, static export builds 37 HTML pages; 34-check Playwright verification passes after the editorial redesign (EN/FA landing copy, footer-only official attribution, no transliterated nickname, no developer/technical section, SEO metadata/JSON-LD/OG assets, registration → portal flow, portal/owner route crawl, noindex owner routes, zero runtime errors); live owner routes verified |
 | Android SDK: existing core modules + `ARIONIdentity`, sample app browser redirect, new unit tests | **Implemented & verified** — 13/13 unit tests pass (incl. PKCE RFC vector, URL/redirect parsing, models); `arion-sdk` AAR and sample APK assemble with `launchMode=singleTask` + redirect intent-filter + identity UI; on-device Login with ARION requires real user OTP (production SMS credentials pending) |
 | Documentation set + OpenAPI | **Updated & verified** — new `IDENTITY_AND_SSO.md`, `SDK_DOCUMENTATION.md`, `SECURITY.md`, `ARCHITECTURE.md`; OpenAPI 163 operations ↔ 163 routes in sync; all 29 catalog docs exist |
-| Shared-host production deployment | **Upgraded & verified** — pre-upgrade backup created/downloaded; migrations `007`/`008` applied; production smoke suite **106/106**; owner login + overview/identity ecosystem panel, OIDC discovery 200, JWKS, docs, `backend/.env` + storage 403; production OTP returns `503 sms_not_configured` as intended without credentials |
+| Shared-host production deployment | **Upgraded & verified** — pre-upgrade backup created/downloaded; migrations `007`/`008` applied; production smoke suite **106/106**; owner login + overview/identity ecosystem panel, OIDC discovery 200, JWKS, docs, `backend/.env` + storage 403; production OTP returns `503 sms_not_configured` as intended without credentials; post-redesign live Playwright check 18/18 (landing copy EN/FA, footer-only branding, SEO/OG/sitemap/robots, owner routes) |
 | Real MeliPayamak SMS delivery | **Requires owner-supplied credentials in production `.env`** — until then production OTP requests return `503 sms_not_configured` by design |
 | Shared-host cron (retention, backups, leaderboard snapshots) | **Requires one-time configuration in the hosting panel** |
 
 ---
+
+## Public website & SEO
+
+- `/` is a consumer-facing, non-technical overview of ARION: one account for every app covered by ARION, covered applications from `/public/apps`, account benefits, how it works and calls to action. The developer section, OAuth endpoints and code snippets are intentionally absent from the public page.
+- Only applications owned and built by Amiraligrr are covered by ARION; this is stated plainly on the landing page.
+- Official ARION attribution is shown once, clearly in the footer (`Powered by ARION`, network name and founding line), not repeated across headers, hero sections or forms.
+- SEO: per-route metadata/titles, canonical URL, bilingual keywords, Open Graph + Twitter cards with `brand/arion-og.jpg` (1200×675), JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`), `robots.txt`, `sitemap.xml`, web app manifest, noindex for owner/portal/consent routes, and semantic headings/landmarks.
 
 ## Design principles
 

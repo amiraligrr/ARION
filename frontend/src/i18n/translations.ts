@@ -117,7 +117,7 @@ export const en = {
   "nav.collapse": "Collapse sidebar",
   "nav.expand": "Expand sidebar",
   "nav.menu": "Open menu",
-  "nav.ecosystem": "Amiraligrr Ecosystem",
+  "nav.ecosystem": "Apps covered by ARION",
   "nav.creatorLine1": "Powered by ARION",
   "nav.creatorLine2": "(Amiraligrr Resource & Infrastructure Operations Network)",
   "nav.creatorLine3": "founded by Amiraligrr , for everyone , everywhere",
@@ -145,7 +145,7 @@ export const en = {
   // Login
   "login.heroTitle": "Your entire app ecosystem,",
   "login.heroTitleAccent": "under one roof.",
-  "login.heroSubtitle": "Analytics, dynamic data, remote config, internal promotion and the official Android SDK for every Amiraligrr application.",
+  "login.heroSubtitle": "Analytics, dynamic data, remote config, internal promotion and the official Android SDK for every application covered by ARION.",
   "login.feature1": "Real-time analytics & event collection",
   "login.feature2": "Schema-validated dynamic records",
   "login.feature3": "Remote config & internal cross-promotion",
@@ -607,7 +607,7 @@ export const en = {
 
   // Ads
   "ads.title": "Internal Ads",
-  "ads.subtitle": "Private cross-promotion between Amiraligrr applications — independent from Tapsell.",
+  "ads.subtitle": "Private cross-promotion between applications covered by ARION — independent from Tapsell.",
   "ads.newCampaign": "New campaign",
   "ads.impressions": "Impressions",
   "ads.clicks": "Clicks",
@@ -691,7 +691,7 @@ export const en = {
 
   // Our Apps
   "catalog.title": "Our Apps",
-  "catalog.subtitle": "The official catalog of Amiraligrr applications — served to every connected app via the ARION API.",
+  "catalog.subtitle": "The official catalog of applications covered by ARION — served to every connected app via the ARION API.",
   "catalog.note": "Our Apps is separate from Internal Ads: this is the permanent directory of your applications. Hide an app or mark it as hidden to remove it from the catalog.",
   "catalog.order": "Order",
   "catalog.app": "Application",
@@ -1289,7 +1289,7 @@ export const fa: Record<TranslationKey, string> = {
   "nav.collapse": "جمع کردن منو",
   "nav.expand": "باز کردن منو",
   "nav.menu": "باز کردن منو",
-  "nav.ecosystem": "اکوسیستم امیرعلی‌گر",
+  "nav.ecosystem": "اپلیکیشن‌های تحت پوشش ARION",
   "nav.creatorLine1": "Powered by ARION",
   "nav.creatorLine2": "(Amiraligrr Resource & Infrastructure Operations Network)",
   "nav.creatorLine3": "founded by Amiraligrr , for everyone , everywhere",
@@ -1315,7 +1315,7 @@ export const fa: Record<TranslationKey, string> = {
 
   "login.heroTitle": "کل اکوسیستم اپلیکیشن‌هایت،",
   "login.heroTitleAccent": "زیر یک سقف.",
-  "login.heroSubtitle": "تحلیل و آمار، داده‌های پویا، تنظیمات از راه دور، تبلیغات داخلی و SDK رسمی اندروید برای همه اپلیکیشن‌های امیرعلی‌گر.",
+  "login.heroSubtitle": "تحلیل و آمار، داده‌های پویا، تنظیمات از راه دور، تبلیغات داخلی و SDK رسمی اندروید برای همه اپلیکیشن‌های تحت پوشش ARION.",
   "login.feature1": "تحلیل زنده و جمع‌آوری رویدادها",
   "login.feature2": "داده‌های پویا با اعتبارسنجی اسکیما",
   "login.feature3": "تنظیمات از راه دور و تبلیغات متقابل داخلی",
@@ -1771,7 +1771,7 @@ export const fa: Record<TranslationKey, string> = {
   "dynamic.showingTotal": "{total} رکورد",
 
   "ads.title": "تبلیغات داخلی",
-  "ads.subtitle": "تبلیغات متقابل خصوصی میان اپلیکیشن‌های امیرعلی‌گر — مستقل از تپسل.",
+  "ads.subtitle": "تبلیغات متقابل خصوصی میان اپلیکیشن‌های تحت پوشش ARION — مستقل از تپسل.",
   "ads.newCampaign": "کمپین جدید",
   "ads.impressions": "نمایش‌ها",
   "ads.clicks": "کلیک‌ها",
@@ -1854,7 +1854,7 @@ export const fa: Record<TranslationKey, string> = {
   "ads.resumedSuccess": "کمپین فعال شد.",
 
   "catalog.title": "اپ‌های ما",
-  "catalog.subtitle": "کاتالوگ رسمی اپلیکیشن‌های امیرعلی‌گر — از طریق API آریون در اختیار همه اپ‌های متصل.",
+  "catalog.subtitle": "کاتالوگ رسمی اپلیکیشن‌های تحت پوشش ARION — از طریق API آریون در اختیار همه اپ‌های متصل.",
   "catalog.note": "«اپ‌های ما» با «تبلیغات داخلی» متفاوت است: اینجا فهرست دائمی اپ‌های شماست. برای حذف اپ از کاتالوگ، آن را پنهان کنید یا وضعیت انتشار را hidden بگذارید.",
   "catalog.order": "ترتیب",
   "catalog.app": "اپلیکیشن",

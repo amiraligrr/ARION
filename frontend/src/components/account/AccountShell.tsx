@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, BadgeCheck, KeyRound, Link2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
-import { ArionLogo, ArionMark } from "@/components/brand/Logo";
+import { ArionLogo } from "@/components/brand/Logo";
 import { PrefsToggles } from "@/components/public/Prefs";
 
 export function AccountShell({
@@ -24,75 +24,66 @@ export function AccountShell({
 }) {
   const { lang } = useI18n();
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
-  const features = [
-    { icon: KeyRound, title: tx("Sign in once", "یک‌بار ورود"), text: tx("Use the same ARION account across every connected Amiraligrr app.", "با یک حساب ARION در همه اپلیکیشن‌های متصل امیرعلی‌گر وارد شوید.") },
-    { icon: BadgeCheck, title: tx("Earn achievements", "دستاورد بگیرید"), text: tx("Points and achievements are awarded by server-side rules for real activity.", "امتیازها و دستاوردها بر اساس قوانین سرور برای فعالیت واقعی اعطا می‌شوند.") },
-    { icon: Link2, title: tx("You stay in control", "کنترل دست شماست"), text: tx("Review connected apps, permissions and sessions anytime.", "هر زمان اپلیکیشن‌های متصل، دسترسی‌ها و نشست‌ها را بررسی کنید.") },
+  const facts = [
+    {
+      n: "01",
+      title: tx("One account", "یک حساب"),
+      text: tx("Use the same ARION account across every app covered by ARION.", "با یک حساب ARION در همه اپلیکیشن‌های تحت پوشش ARION وارد شوید."),
+    },
+    {
+      n: "02",
+      title: tx("Connected apps", "اپلیکیشن‌های متصل"),
+      text: tx("See your linked apps, permissions and recent activity in the portal.", "اپ‌های متصل، دسترسی‌ها و فعالیت‌های اخیر را در پرونده کاربری ببینید."),
+    },
+    {
+      n: "03",
+      title: tx("Progress & support", "پیشرفت و پشتیبانی"),
+      text: tx("Follow achievements and points and get help in one place.", "دستاوردها و امتیازها را دنبال کنید و در یک جا پشتیبانی بگیرید."),
+    },
   ];
+
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative flex min-h-screen flex-col">
       <div className="app-bg" />
-      <div className="ds-public-grid pointer-events-none fixed inset-0 z-[-1]" />
-      <div className="orb start-[-10%] top-[2%] h-96 w-96 bg-violet-600/60" />
-      <div className="orb end-[-5%] bottom-[0%] h-80 w-80 bg-fuchsia-600/40" />
-
-      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-7xl items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[1.02fr_0.98fr] lg:px-8">
-        <div className="hidden flex-col justify-center lg:flex">
-          <Link href="/" className="w-fit">
-            <ArionLogo size={46} subtitle={tx("Amiraligrr Ecosystem", "اکوسیستم امیرعلی‌گر")} />
-          </Link>
-          <div className="mt-10 max-w-xl">
-            <span className="ds-chip">
-              <Sparkles size={13} className="text-accent" />
-              {tx("Login with ARION · Secure identity", "ورود با ARION · هویت امن")}
-            </span>
-            <h1 className="ds-hero-title mt-5 text-4xl text-fg xl:text-[2.85rem]">
-              {tx("One ARION account.", "یک حساب ARION.")}
-              <span className="glass-highlight-text mt-1 block">{tx("Every Amiraligrr app.", "همه اپلیکیشن‌های امیرعلی‌گر.")}</span>
-            </h1>
-            <p className="mt-5 max-w-lg text-sm leading-8 text-muted">
-              {tx(
-                "Sign in with your verified phone number, connect the apps you use, follow your achievements and reach support from one private place.",
-                "با شماره تلفن تأییدشده وارد شوید، اپلیکیشن‌های مورد استفاده را متصل کنید، دستاوردهایتان را دنبال کنید و از یک جای خصوصی با پشتیبانی در ارتباط باشید.",
-              )}
-            </p>
-          </div>
-
-          <div className="mt-8 grid max-w-xl gap-3">
-            {features.map((f) => (
-              <div key={f.title} className="ds-glass-soft flex items-start gap-3 px-4 py-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-accent/12 text-accent">
-                  <f.icon size={16} />
-                </span>
-                <span>
-                  <span className="block text-sm font-semibold text-fg">{f.title}</span>
-                  <span className="mt-0.5 block text-xs leading-5 text-muted">{f.text}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="ds-glass mt-8 max-w-xl overflow-hidden p-5">
-            <div className="flex items-center gap-3">
-              <div className="ds-gradient-border h-12 w-12 shrink-0 overflow-hidden rounded-2xl">
-                <div className="flex h-full w-full items-center justify-center">
-                  <ArionMark size={32} />
-                </div>
-              </div>
-              <div dir="ltr" className="text-start">
-                <p className="text-xs font-semibold text-fg">Powered by ARION</p>
-                <p className="text-[0.68rem] text-muted">(Amiraligrr Resource &amp; Infrastructure Operations Network)</p>
-                <p className="mt-0.5 text-[0.66rem] italic text-faint">founded by Amiraligrr , for everyone , everywhere</p>
-              </div>
+      <div className="relative z-10 mx-auto grid w-full max-w-[1280px] flex-1 items-stretch gap-0 px-4 py-6 sm:px-6 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:px-8 lg:py-10">
+        {/* Brand / editorial side */}
+        <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:border-e lg:border-line lg:pe-12">
+          <div>
+            <Link href="/" className="inline-flex w-fit">
+              <ArionLogo size={42} subtitle={tx("Apps covered by ARION", "اپلیکیشن‌های تحت پوشش ARION")} />
+            </Link>
+            <div className="mt-14 max-w-xl">
+              <div className="ds-kicker-row">{tx("ARION · Account", "ARION · حساب کاربری")}</div>
+              <h1 className="ds-hero-title mt-4 text-4xl text-fg xl:text-[2.9rem]">
+                {tx("One account for the apps", "یک حساب برای اپلیکیشن‌های")}
+                <span className="mt-1 block text-accent">{tx("covered by ARION.", "تحت پوشش ARION.")}</span>
+              </h1>
+              <p className="mt-5 max-w-lg text-sm leading-8 text-muted">
+                {tx(
+                  "ARION keeps your account, connected apps, achievements and support together for every application covered by ARION.",
+                  "ARION حساب کاربری، اپلیکیشن‌های متصل، دستاوردها و پشتیبانی شما را برای همه اپلیکیشن‌های تحت پوشش خود در یک جا نگه می‌دارد.",
+                )}
+              </p>
             </div>
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-ok/25 bg-ok/8 px-3 py-2 text-[0.7rem] text-ok">
-              <ShieldCheck size={14} />
-              {tx("Phone verified · OTP protected · PKCE OAuth 2.0", "تأیید شماره · محافظت با کد یک‌بارمصرف · OAuth 2.0 با PKCE")}
-            </div>
-          </div>
-        </div>
 
-        <div className="mx-auto w-full max-w-md">
+            <ol className="mt-10 max-w-xl border-t border-line">
+              {facts.map((f) => (
+                <li key={f.n} className="grid grid-cols-[2.2rem_1fr] gap-3 border-b border-line py-4">
+                  <span className="ds-number pt-0.5">{f.n}</span>
+                  <span>
+                    <span className="block text-sm font-semibold text-fg">{f.title}</span>
+                    <span className="mt-1 block text-xs leading-5 text-muted">{f.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+
+        </aside>
+
+        {/* Form side */}
+        <div className="mx-auto flex w-full max-w-md flex-col justify-center">
           <div className="mb-5 flex items-center justify-between gap-3">
             <Link href={backHref} className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-fg">
               <ArrowLeft size={14} className="rtl:rotate-180" />
@@ -101,21 +92,24 @@ export function AccountShell({
             <PrefsToggles compact />
           </div>
           <Link href="/" className="mb-6 flex justify-center lg:hidden">
-            <ArionLogo size={40} subtitle={tx("Amiraligrr Ecosystem", "اکوسیستم امیرعلی‌گر")} />
+            <ArionLogo size={38} subtitle={tx("Apps covered by ARION", "اپلیکیشن‌های تحت پوشش ARION")} />
           </Link>
-          <div className={`ds-glass-strong relative overflow-hidden p-6 sm:p-8 ${wide ? "max-w-none" : ""}`}>
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />
+          <div className={`panel relative p-6 sm:p-8 ${wide ? "max-w-none" : ""}`}>
+            <div className="ds-rule mb-5 flex items-center justify-between pb-4 text-[0.64rem] text-faint">
+              <span className="ds-mono uppercase tracking-wider">ARION Account</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ok" />{tx("Secure", "امن")}</span>
+            </div>
             <h2 className="text-xl font-bold tracking-tight text-fg">{title}</h2>
-            {subtitle ? <p className="mt-1.5 text-xs leading-6 text-muted">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-2 text-xs leading-6 text-muted">{subtitle}</p> : null}
             <div className="mt-6">{children}</div>
           </div>
-          <p dir="ltr" className="mt-5 text-center text-[0.64rem] leading-5 text-faint">
-            Powered by ARION (Amiraligrr Resource &amp; Infrastructure Operations Network)
-            <br />
-            founded by Amiraligrr , for everyone , everywhere
-          </p>
         </div>
       </div>
+      <footer className="relative z-10 border-t border-line px-4 py-4 text-center">
+        <p dir="ltr" className="text-[0.62rem] leading-5 text-faint">
+          Powered by ARION (Amiraligrr Resource &amp; Infrastructure Operations Network) · founded by Amiraligrr , for everyone , everywhere
+        </p>
+      </footer>
     </div>
   );
 }

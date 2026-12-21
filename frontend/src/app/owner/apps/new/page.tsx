@@ -23,7 +23,7 @@ interface ModuleDef {
 const MODULES_FA: ModuleDef[] = [
   { key: "analytics", label: "تحلیل و رویدادها", desc: "جمع‌آوری رویداد، نشست‌ها، نصب‌ها و آمار." },
   { key: "records", label: "داده‌های پویا", desc: "ذخیره رکوردهای سفارشی با اعتبارسنجی اسکیما." },
-  { key: "our_apps", label: "اپ‌های ما", desc: "کاتالوگ رسمی اپلیکیشن‌های امیرعلی‌گر." },
+  { key: "our_apps", label: "اپ‌های ما", desc: "کاتالوگ رسمی اپلیکیشن‌های تحت پوشش ARION." },
   { key: "ads", label: "تبلیغات داخلی", desc: "کمپین‌های معرفی متقابل، مستقل از تپسل." },
   { key: "remote_config", label: "تنظیمات از راه دور", desc: "فلگ‌ها، حالت تعمیر و تنظیمات بدون APK جدید." },
   { key: "branding", label: "برندینگ آریون", desc: "نمایش «Powered by ARION» در اپ." },
@@ -32,7 +32,7 @@ const MODULES_FA: ModuleDef[] = [
 const MODULES_EN: ModuleDef[] = [
   { key: "analytics", label: "Analytics & Events", desc: "Event collection, sessions, installations and analytics." },
   { key: "records", label: "Dynamic Records", desc: "Schema-validated custom record storage." },
-  { key: "our_apps", label: "Our Apps", desc: "Official catalog of Amiraligrr applications." },
+  { key: "our_apps", label: "Our Apps", desc: "Official catalog of applications covered by ARION." },
   { key: "ads", label: "Internal Ads", desc: "Private cross-promotion campaigns, independent from Tapsell." },
   { key: "remote_config", label: "Remote Config", desc: "Feature flags, maintenance mode and settings without new APKs." },
   { key: "branding", label: "ARION Branding", desc: "Official Powered by ARION branding components." },
@@ -399,9 +399,6 @@ export default function NewAppPage() {
             </div>
           </div>
 
-          <p className="mt-4 text-center text-[0.68rem] text-faint" dir="ltr">
-            Powered by ARION · Amiraligrr Resource &amp; Infrastructure Operations Network{lang === "fa" ? "" : ""}
-          </p>
         </div>
       )}
     </AppShell>

@@ -1,6 +1,6 @@
 # Our Apps
 
-**Our Apps** is the official catalog of all Amiraligrr applications. It is a separate module from Internal Ads: the catalog is the permanent directory of the owner's applications (name, description, icon, category, version, release status and store links) that connected applications can retrieve through the ARION API — for example to show an "Our other apps" screen.
+**Our Apps** is the official catalog of all applications covered by ARION. It is a separate module from Internal Ads: the catalog is the permanent directory of the owner's applications (name, description, icon, category, version, release status and store links) that connected applications can retrieve through the ARION API — for example to show an "Our other apps" screen.
 
 ## Catalog fields
 

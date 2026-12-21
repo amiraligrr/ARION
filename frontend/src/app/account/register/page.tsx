@@ -202,7 +202,7 @@ function RegisterContent() {
   return (
     <AccountShell
       title={tx("Create your ARION account", "ساخت حساب ARION")}
-      subtitle={tx("One phone-verified account for every connected Amiraligrr app.", "یک حساب تأییدشده با شماره تلفن برای همه اپلیکیشن‌های متصل امیرعلی‌گر.")}
+      subtitle={tx("One phone-verified account for every application covered by ARION.", "یک حساب تأییدشده با شماره تلفن برای همه اپلیکیشن‌های تحت پوشش ARION.")}
     >
       <div className="mb-6 flex items-center gap-1.5">
         {steps.map((s, i) => {

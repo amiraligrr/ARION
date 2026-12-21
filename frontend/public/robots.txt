@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /owner/
+Disallow: /portal/
+Disallow: /account/consent/
+Disallow: /login/
+Disallow: /api/
+Disallow: /uploads/
+
+Sitemap: https://arion.amiraligrr.ir/sitemap.xml

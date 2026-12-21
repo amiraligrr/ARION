@@ -160,7 +160,7 @@ function LoginContent() {
         <div className="ds-shimmer-line" />
         <div className="flex items-center justify-between gap-2 text-[0.7rem]">
           <Link href="/" className="inline-flex items-center gap-1 text-muted hover:text-fg">
-            {tx("Explore Amiraligrr apps", "مشاهده اپلیکیشن‌های امیرعلی‌گر")}
+            {tx("Explore covered applications", "مشاهده اپلیکیشن‌های تحت پوشش")}
           </Link>
           <Link href="/login/" className="inline-flex items-center gap-1 text-muted hover:text-fg">
             {tx("Owner console", "کنسول مالک")}

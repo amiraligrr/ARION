@@ -184,16 +184,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
               })}
             </div>
           </nav>
-          <div className="mx-3 mb-3 rounded-2xl border border-line bg-gradient-to-br from-violet-600/20 via-indigo-600/8 to-fuchsia-600/12 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-fg">
-              <Sparkles size={14} className="text-accent" />
-              {tx("Your balance", "موجودی شما")}
+          <div className="mx-3 mb-3 rounded-lg border border-line bg-input p-3.5">
+            <div className="flex items-center gap-2 text-[0.68rem] font-medium text-muted">
+              <Sparkles size={13} className="text-accent" />
+              {tx("Points balance", "موجودی امتیاز")}
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="tnum text-2xl font-bold text-fg">{user.points_balance}</span>
-              <span className="text-[0.68rem] text-muted">{tx("points", "امتیاز")}</span>
+              <span className="ds-mono text-2xl font-bold text-fg">{user.points_balance}</span>
+              <span className="text-[0.66rem] text-faint">{tx("points", "امتیاز")}</span>
             </div>
-            <Link href="/portal/points/" className="mt-2 inline-flex items-center gap-1 text-[0.7rem] font-medium text-accent hover:underline">
+            <Link href="/portal/points/" className="mt-2 inline-flex items-center gap-1 text-[0.68rem] font-medium text-accent hover:underline">
               {tx("View points & history", "مشاهده امتیازها و تاریخچه")}
             </Link>
           </div>
@@ -249,7 +249,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Mobile bottom navigation */}
-        <nav className="portal-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-linestrong bg-panel2/95 backdrop-blur-2xl lg:hidden">
+        <nav className="portal-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-linestrong bg-panel2/95 backdrop-blur-xl lg:hidden">
           <div className="ds-scroll-x flex items-stretch gap-0.5 px-1.5 pt-1.5">
             {PORTAL_NAV.map((item) => {
               const Icon = item.icon;
@@ -259,8 +259,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex min-w-[62px] flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[0.6rem] font-medium transition",
-                    active ? "bg-accent/20 text-fg" : "text-muted hover:text-fg",
+                    "flex min-w-[62px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[0.6rem] font-medium transition",
+                    active ? "border border-accent/25 bg-accent/10 text-fg" : "border border-transparent text-muted hover:text-fg",
                   )}
                 >
                   <Icon size={18} className={active ? "text-accent" : ""} />

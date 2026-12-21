@@ -47,8 +47,8 @@ export default function PortalAppsPage() {
         eyebrow={tx("ARION Portal", "پرونده کاربری ARION")}
         title={tx("Connected applications", "اپلیکیشن‌های متصل")}
         subtitle={tx(
-          "Every Amiraligrr app that signed you in with ARION. Review its permissions and disconnect instantly if you no longer use it.",
-          "هر اپلیکیشن امیرعلی‌گر که با ARION وارد شده‌اید. دسترسی‌های آن را بررسی کنید و اگر دیگر استفاده نمی‌کنید فوراً قطع کنید.",
+          "Every app covered by ARION that you signed in to. Review its permissions and disconnect instantly if you no longer use it.",
+          "هر اپلیکیشن تحت پوشش ARION که با ARION وارد شده‌اید. دسترسی‌های آن را بررسی کنید و اگر دیگر استفاده نمی‌کنید فوراً قطع کنید.",
         )}
         actions={<Link href="/#ecosystem" className="btn btn-secondary btn-sm gap-1.5"><Smartphone size={14} /> {tx("Explore apps", "مشاهده اپ‌ها")}</Link>}
       />
@@ -61,7 +61,7 @@ export default function PortalAppsPage() {
           <EmptyState
             icon={Link2}
             title={tx("No connected applications", "هیچ اپلیکیشن متصلی وجود ندارد")}
-            description={tx("When you choose “Login with ARION” inside an Amiraligrr app and approve it, the app appears here with the permissions you granted.", "وقتی داخل یک اپلیکیشن امیرعلی‌گر گزینه «ورود با ARION» را انتخاب و تأیید کنید، اپلیکیشن با دسترسی‌های اعطاشده اینجا نمایش داده می‌شود.")}
+            description={tx("When you sign in to an app covered by ARION with your ARION account, the app appears here with the permissions you granted.", "وقتی با حساب ARION خود در یک اپلیکیشن تحت پوشش ARION وارد شوید، اپلیکیشن با دسترسی‌های اعطاشده اینجا نمایش داده می‌شود.")}
             action={<Link href="/account/login/" className="btn btn-primary btn-sm">{tx("Go to sign in", "رفتن به صفحه ورود")}</Link>}
           />
         </div>

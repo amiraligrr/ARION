@@ -215,7 +215,7 @@ final class IntegrationDocService
         if ($has('ads')) {
             $l[] = '### 4.5 Internal Ads (`ads`)';
             $l[] = '';
-            $l[] = 'ARION internal ads are **private cross-promotion for Amiraligrr apps** and are completely separate from Tapsell. Never fake a Tapsell rewarded video or reward confirmation. Check the placement routing below: placements routed to `tapsell` must be requested from the Tapsell SDK, placements routed to `arion` from ARION.';
+            $l[] = 'ARION internal ads are **private cross-promotion for apps covered by ARION** and are completely separate from Tapsell. Never fake a Tapsell rewarded video or reward confirmation. Check the placement routing below: placements routed to `tapsell` must be requested from the Tapsell SDK, placements routed to `arion` from ARION.';
             $l[] = '';
             if ($adPlacements !== []) {
                 $l[] = '| Placement | Provider |';

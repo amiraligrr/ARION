@@ -10,13 +10,15 @@ Only tests that were actually executed are listed as passing here. Re-run comman
 | Identity / OAuth / gamification / support e2e | `python3 tests/identity_oauth_test.py http://localhost:4310/api/v1` (local `ARION_ENV=development`, `ARION_SMS_PROVIDER=log`) | **125 checks passed, 0 failed** |
 | Route ↔ OpenAPI sync | `python3 tests/verify_openapi.py` | **163 implemented routes ↔ 163 documented operations**, all **29** docs catalog files present, in sync |
 | Frontend typecheck | `cd frontend && npx tsc --noEmit` | passed (no errors) |
-| Frontend static export | `cd frontend && npm run build:static` | **37 static HTML pages generated** (landing, account 4, portal 9, owner 18 incl. detail/new, login, 404) |
-| Browser UI crawl (Playwright Chromium 1440×900 + 390×844) | shared `challenge` flow script covering landing EN/FA, registration via OTP, all 9 portal pages, ticket create/reply, privacy switches, OAuth consent screen, all 18 owner routes | **44 checks passed, 0 failed**; zero uncaught page errors (only expected pre-login `/auth/me` 401 fetches on public pages) |
+| Frontend static export | `cd frontend && npm run build:static` | **37 static HTML pages generated** + `robots.txt`, `sitemap.xml`, `manifest.webmanifest`, `brand/arion-og.jpg` |
+| Browser UI crawl before visual redesign (Playwright) | landing EN/FA, registration OTP, 9 portal pages, ticket flow, privacy switches, consent screen, 18 owner routes | **44 checks passed, 0 failed** |
+| Browser verification after Signal / Editorial redesign (Playwright) | landing copy EN/FA + RTL, no developer/technical copy, no Persian nickname transliteration, official branding exactly once in footer, SEO meta/OG/JSON-LD, robots/sitemap/manifest/OG assets, registration → portal, portal routes, owner login/routes, noindex metadata, cleanup | **34 checks passed, 0 failed**; zero uncaught errors / unexpected console errors; screenshots reviewed for dark/light/FA/mobile/owner |
 | Android SDK unit tests | `cd android-sdk && ANDROID_HOME=... ./gradlew :arion-sdk:testDebugUnitTest` | **13 tests, 0 failures, 0 errors** |
 | Android SDK + sample build | `./gradlew :arion-sdk:assembleDebug :sample-app:assembleDebug` | BUILD SUCCESSFUL (AAR + sample APK) |
 | Docs | All 4 new guides written; `AI_IMPLEMENTATION.md`, authentication/users/security/error codes/deployment/testing/README updated | files exist, OpenAPI check passes |
 | Production deploy | Backup `id=2` (28,876 bytes gzip) downloaded to `/tmp/opencode/arion_backup_pre_upgrade.gz`; `scripts/deploy_shared.py` uploaded backend/docs/static site, ran migrations 007+008, preserved keys | setup response ok (`backup_writable/upload_writable/support_writable=true`), cron 200 |
 | Production verification | Post-deploy API+Playwright checks | **106/106 production smoke checks passed**; discovery/JWKS 200; owner login 200; overview apps=1, identity accounts=0, oauth_clients=1; docs 29 incl. new 4; `503 sms_not_configured` for OTP; `.env`/support/logs 403; live owner routes (identities/sso/consents/gamification/support/docs/apps) render; legacy `/apps/` redirects to `/owner/apps/` (then owner login when signed out); no uncaught page errors |
+| Post-redesign production verification | Live Playwright landing/SEO/owner checks after deploying Signal/Editorial frontend | **18/18 checks passed** — consumer landing EN/FA, no developer/technical section, no Persian nickname transliteration, official attribution exactly once (footer), SEO metadata/JSON-LD/OG image/robots/sitemap/manifest 200, owner noindex, owner routes render, zero page errors |
 
 ## 1. Platform API smoke/security suite
 
@@ -85,8 +87,9 @@ npx tsc --noEmit
 npm run build:static
 ```
 
-- Static export generated 37 HTML pages (including `/`, `/login/`, `/account/{register,login,forgot-password,consent}/`, 9 `/portal/*` routes, 18 `/owner/*` routes, 404).
-- Playwright Chromium crawl (local static gateway `http://localhost:4300` proxying API):
+- Static export generated 37 HTML pages (including `/`, `/login/`, `/account/{register,login,forgot-password,consent}/`, 9 `/portal/*` routes, 18 `/owner/*` routes, 404) plus SEO assets (`robots.txt`, `sitemap.xml`, `manifest.webmanifest`, `brand/arion-og.jpg`).
+- Visual system: ARION Design System v1.1 (Signal / Editorial) — obsidian & bone neutral surfaces, hairline grid, numbered sections, flat bordered controls, single restrained violet accent; removed glowing orbs, neon gradients, glassmorphism and repeated branding. Public landing is consumer-facing only (no developer section, no OAuth/PKCE/code/endpoint copy) and states that only apps owned and built by Amiraligrr are covered by ARION; official attribution appears once, in the footer. SEO includes per-route metadata, canonical, Open Graph/Twitter cards, JSON-LD, sitemap, robots, manifest and noindex owner/portal routes.
+- Playwright Chromium verification (local static gateway `http://localhost:4300` proxying API, 34 checks passed after redesign / 44 before):
   - landing renders EN + FA RTL, hero, exact branding and catalog section;
   - user registration via UI: phone lookup → OTP (dev code shown) → verify → profile + leaderboard opt-in → creates account, lands on portal overview, cookie/session works;
   - all 9 portal pages render, mobile bottom nav has 9 destinations, portal overview greeting shows real name, mobile bottom nav positioned within viewport;

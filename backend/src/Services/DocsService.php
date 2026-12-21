@@ -20,7 +20,7 @@ final class DocsService
         ['slug' => 'dynamic-records', 'title' => 'Dynamic Records', 'file' => 'dynamic-records.md', 'category' => 'Modules', 'description' => 'Schema-validated record ingestion, indexing, filtering and export.'],
         ['slug' => 'schema-management', 'title' => 'Schema Management', 'file' => 'schema-management.md', 'category' => 'Modules', 'description' => 'Field types, validation rules, defaults, compatibility and retention.'],
         ['slug' => 'users-and-sessions', 'title' => 'Users & Sessions', 'file' => 'users-and-sessions.md', 'category' => 'Modules', 'description' => 'Anonymous installation identity, app-scoped user ids and session semantics.'],
-        ['slug' => 'our-apps', 'title' => 'Our Apps', 'file' => 'our-apps.md', 'category' => 'Modules', 'description' => 'The official catalog of Amiraligrr applications.'],
+        ['slug' => 'our-apps', 'title' => 'Our Apps', 'file' => 'our-apps.md', 'category' => 'Modules', 'description' => 'The official catalog of applications covered by ARION.'],
         ['slug' => 'internal-ads', 'title' => 'Internal Ads', 'file' => 'internal-ads.md', 'category' => 'Modules', 'description' => 'Private cross-promotion campaigns, targeting, caps and Tapsell separation.'],
         ['slug' => 'remote-config', 'title' => 'Remote Config', 'file' => 'remote-config.md', 'category' => 'Modules', 'description' => 'Feature flags, maintenance mode, caching and configuration history.'],
         ['slug' => 'branding', 'title' => 'Branding', 'file' => 'branding.md', 'category' => 'Brand', 'description' => 'Mandatory ARION branding wording and ARIONBrandingView variants.'],

@@ -70,20 +70,6 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
         })}
       </nav>
 
-      {(!collapsed || mobile) && (
-        <div className="mx-3 mb-3 overflow-hidden rounded-2xl border border-linestrong bg-gradient-to-br from-violet-600/25 via-indigo-600/10 to-fuchsia-600/15 p-3.5">
-          <div className="mb-1.5 flex items-center gap-2 text-[0.66rem] font-semibold uppercase tracking-[0.16em] text-violet-200/90">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_10px_rgba(240,171,252,0.9)]" />
-            ARION
-          </div>
-          <div dir="ltr" className="space-y-1 text-start">
-            <p className="text-[0.72rem] font-semibold leading-5 text-fg">Powered by ARION</p>
-            <p className="text-[0.64rem] leading-4 text-muted">(Amiraligrr Resource &amp; Infrastructure Operations Network)</p>
-            <p className="pt-0.5 text-[0.64rem] italic leading-4 text-faint">founded by Amiraligrr , for everyone , everywhere</p>
-          </div>
-        </div>
-      )}
-
       {!mobile && (
         <div className="border-t border-line px-3 py-3">
           <button

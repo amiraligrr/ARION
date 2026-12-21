@@ -101,7 +101,7 @@ export default function PortalOverviewPage() {
             <EmptyState
               icon={Smartphone}
               title={tx("No connected apps yet", "هنوز اپلیکیشنی متصل نیست")}
-              description={tx("Sign in to any Amiraligrr app with Login with ARION and it will appear here with the permissions you granted.", "در هر اپلیکیشن امیرعلی‌گر با گزینه ورود با ARION وارد شوید تا اینجا همراه با دسترسی‌های اعطاشده نمایش داده شود.")}
+              description={tx("Sign in to any app covered by ARION with your ARION account and it will appear here with the permissions you granted.", "در هر اپلیکیشن تحت پوشش ARION با حساب ARION خود وارد شوید تا اینجا همراه با دسترسی‌های اعطاشده نمایش داده شود.")}
               action={<Link href="/#ecosystem" className="btn btn-secondary btn-sm">{tx("Explore apps", "مشاهده اپلیکیشن‌ها")}</Link>}
             />
           ) : (

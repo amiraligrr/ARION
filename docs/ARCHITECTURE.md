@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-ARION is a single-owner platform and connected end-user ecosystem for the Amiraligrr Android apps. It combines:
+ARION is a single-owner platform and connected end-user ecosystem for the Android apps covered by ARION. It combines:
 
 1. **Public website + published app catalog** (`/`) for visitors.
 2. **ARION end-user accounts & user portal** (`/account/*`, `/portal/*`) with phone + OTP identity, OAuth 2.0/OIDC “Login with ARION”, connected apps, activity, achievements, points, leaderboard, support, profile/privacy and security.
@@ -18,7 +18,7 @@ Visitors / End users                    Android apps (Kotlin/Java)              
       ▼                                        ▼                                         ▼
 Next.js static export (same origin)     ARION Android SDK                         /login → /owner/*
  / · /account/* · /portal/*             X-ARION-Key (public)                      arion_session cookie + CSRF
- i18n EN/FA · DS v1.0                    PKCE browser flow
+ i18n EN/FA · DS v1.1                    PKCE browser flow
  arion_user_session cookie + CSRF        ARIONIdentity (ARION / userinfo / link)
       │                                        │                                         │
       └──────────────────────────┬─────────────┴─────────────────────────────────────────┘
@@ -87,16 +87,16 @@ Event ingestion evaluates achievement/point rules only for installations with `a
 
 ## 5. Frontend architecture (Next.js App Router, static export)
 
-- **Design System v1.0** (`frontend/src/app/globals.css`): semantic tokens (`--arion-*`), dark default + light theme, glass surfaces (`.ds-glass`, `.ds-glass-strong`, `.ds-glass-soft`, `.ds-glass-hover`), `ds-gradient-border`, `ds-chip`, `ds-eyebrow`, public grid, aurora background, pre-paint theme/language script in `layout.tsx` (sets `data-theme`, `lang`, `dir` before hydration).
+- **Design System v1.1 — Signal / Editorial** (`frontend/src/app/globals.css`): obsidian & bone semantic tokens, dark default + warm-paper light theme, flat bordered surfaces (`.ds-glass`, `.ds-glass-strong`, `.ds-glass-soft`), hairline grid, numbered editorial sections, restrained violet accent, pre-paint theme/language script in `layout.tsx` (sets `data-theme`, `lang`, `dir` before hydration). No glowing orbs or neon gradients.
 - **Providers**: `I18nProvider` (EN/FA dictionaries + RTL/LTR, `arion_lang`), `ThemeProvider` (dark/light/system, `arion_theme`), `ToastProvider`, owner `AuthProvider` (`/auth/me`, owner CSRF, `arion:unauthorized`).
 - **API client** (`src/lib/api.ts`): same-origin `/api/v1`, JSON envelope parsing, `ApiError` with field errors, dual CSRF tokens by domain path, separate unauthorized events for owner vs user domains, `downloadFile`, `copyText`, `readFileAsDataUrl`.
 - **Routes**:
-  - `/` public landing (hero, features, `/public/apps` catalog, Login with ARION + endpoints, CTAs, exact branding, footer).
+  - `/` public landing (consumer-focused: one account for apps covered by ARION, `/public/apps` catalog, account benefits, how it works, CTAs, footer-only official attribution; no developer section or technical endpoints). Metadata, Open Graph/Twitter cards, JSON-LD, robots.txt, sitemap.xml and web manifest provide SEO.
   - `/login` owner sign-in → `/owner/`.
   - `/account/login`, `/account/register` (phone → OTP → profile), `/account/forgot-password`, `/account/consent` (OAuth consent).
   - `/portal/*` (layout `PortalShell` with session bootstrap, desktop sidebar, mobile bottom nav, 9 pages: overview, apps, activity, achievements, points, leaderboard, support, settings, security).
   - `/owner/*` (existing pages moved: overview, apps, apps/new, apps/detail, analytics, users, dynamic-data, ads, our-apps, remote-config, api-sdk, security, docs, settings, system + new identities, sso, consents, gamification, support). Each page renders inside `AppShell` (sidebar groups: control/identity/ecosystem/platform, topbar notifications/theme/lang/command palette/profile), all links updated to `/owner/*`.
-- **Bilingual**: full dictionary for original console; new public/account/portal pages use inline EN/FA helpers so the entire surface is bilingual without bloating typed dictionaries. Nav keys for identity section added to en/fa dictionaries. RTL logical properties used throughout.
+- **Bilingual**: full dictionary for original console; new public/account/portal pages use inline EN/FA helpers so the entire surface is bilingual without bloating typed dictionaries. Nickname is always written in Latin script (`Amiraligrr`), never transliterated in Persian. RTL logical properties used throughout.
 - **Static export** (`next build` with `ARION_STATIC_EXPORT=true`) → `frontend/out/`, served by nginx static (local) or Apache shared hosting with SPA fallback rewriting in root `.htaccess`.
 
 ## 6. Deployment topology

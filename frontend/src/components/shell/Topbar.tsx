@@ -229,7 +229,7 @@ export function Topbar({ onOpenMenu, onOpenPalette }: { onOpenMenu: () => void; 
                 <ArionMark size={24} />
               </span>
               <span className="hidden text-start leading-tight md:block">
-                <span className="block max-w-[120px] truncate text-xs font-semibold text-fg">{user?.name ?? "Amiraligrr"}</span>
+                <span className="block max-w-[120px] truncate text-xs font-semibold text-fg">{user?.name ?? "Owner"}</span>
                 <span className="block text-[0.64rem] text-muted">{t("topbar.ownerAccount")}</span>
               </span>
               <ChevronDown size={14} className="hidden text-faint md:block" />
