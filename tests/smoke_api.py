@@ -434,6 +434,7 @@ def main():
 
     # --- Settings, system health, logs, backups, jobs --------------------
     status, body, _ = call("GET", "/settings", expect=200)
+    original_settings = body["data"]["settings"]
     check("settings readable", body["data"]["settings"]["backup"]["keep"] >= 1 and body["data"]["owner"]["username"] == USERNAME)
     status, body, _ = call("PUT", "/settings", {"retention": {"events_days": 365}, "backup": {"enabled": False, "keep": 5}}, expect=200)
     check("settings update works", body["data"]["settings"]["backup"]["keep"] == 5)
@@ -463,13 +464,19 @@ def main():
         st, b, _ = call("GET", "/cron/run?key=invalid")
         check("cron endpoint rejects invalid key", st == 403, f"{st}")
 
+    # Restore platform settings changed by this test run.
+    call("PUT", "/settings", {"retention": original_settings["retention"], "backup": original_settings["backup"]}, expect=200)
+
     # --- Cleanup ----------------------------------------------------------
     if CLEANUP:
+        status, body, _ = call("DELETE", f"/ads/campaigns/{camp_id}", expect=200)
+        check("campaign deleted", body["data"]["success"] is True)
         status, body, _ = call("DELETE", f"/apps/{app_id}", {"confirm": package}, expect=200)
         check("app deleted with confirm", body["data"]["success"] is True)
         st, b, _ = call("GET", f"/apps/{app_id}")
         check("deleted app returns 404", st == 404)
         call("DELETE", f"/apps/{app_b['app_id']}", {"confirm": pkg_b}, expect=200)
+        # Error reports & audit logs remain for accountability; settings restored above.
     else:
         print(f"created app_id={app_id} key={new_key[:20]}...")
 

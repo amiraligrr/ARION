@@ -1,0 +1,1628 @@
+openapi: 3.0.3
+info:
+  title: ARION API
+  version: 1.0.0
+  description: |
+    ARION — Amiraligrr Resource & Infrastructure Operations Network.
+
+    Private, single-owner infrastructure API. Two authentication domains exist:
+
+    1. **Owner API** — session cookie `arion_session` (HttpOnly) created by `POST /auth/login`.
+       Every state-changing request must also send the `X-CSRF-Token` header returned by login or `GET /auth/me`.
+    2. **Public client API** — `/sdk/*` endpoints authenticate with `X-ARION-Key: arion_pk_…`
+       (or `Authorization: Bearer arion_pk_…`). Client keys are application-scoped and can only access
+       the authenticated application's own data. They never grant access to owner endpoints.
+
+    Success responses use `{"data": ...}` with optional `meta` for pagination. Errors use
+    `{"error": {"code": "...", "message": "...", "details": {...}}}` and an `X-Request-Id` header.
+
+    Base URL: `/api/v1`. Full docs live in the repository `docs/` directory.
+servers:
+  - url: /api/v1
+    description: Current ARION deployment
+tags:
+  - name: Public
+  - name: Auth
+  - name: Overview
+  - name: Applications
+  - name: Analytics
+  - name: Users & Sessions
+  - name: Dynamic Data
+  - name: Internal Ads
+  - name: Our Apps
+  - name: Remote Config
+  - name: System & Security
+  - name: Settings & Backups
+  - name: Documentation
+  - name: SDK — Events & Identity
+  - name: SDK — Records
+  - name: SDK — Catalog & Ads
+  - name: SDK — Remote Config
+  - name: SDK — Error Reports
+
+security:
+  - ownerSession: []
+
+paths:
+  # ───────────────────────────── Public ─────────────────────────────
+  /health:
+    get:
+      tags: [Public]
+      operationId: health
+      summary: Public health probe
+      security: []
+      responses:
+        '200':
+          description: Service and database availability
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [operational, unavailable] }
+                  service: { type: string }
+                  version: { type: string }
+                  sdk_version: { type: string }
+                  database: { type: string }
+                  time: { type: string, format: date-time }
+  /openapi.yaml:
+    get:
+      tags: [Public]
+      operationId: openapiSpec
+      summary: Download this OpenAPI specification
+      security: []
+      responses:
+        '200':
+          description: OpenAPI 3 YAML document
+          content:
+            application/yaml:
+              schema: { type: string }
+  /cron/run:
+    get:
+      tags: [Public]
+      operationId: cronRun
+      summary: Run due background jobs (retention + scheduled backups)
+      description: Requires the shared secret configured in `ARION_CRON_KEY`. Suitable for an hourly shared-hosting cron job.
+      security: []
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /apps/{id}/icon:
+    get:
+      tags: [Public, Applications]
+      operationId: appIcon
+      summary: Application icon (uploaded file or generated SVG fallback)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AppIdPath'
+      responses:
+        '200':
+          description: Image bytes
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── Auth ─────────────────────────────
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Owner sign in (creates HttpOnly session cookie)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, description: Owner username (or owner email) }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Signed in; sets `arion_session` cookie and returns CSRF token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      owner: { $ref: '#/components/schemas/Owner' }
+                      csrf_token: { type: string }
+                      expires_at: { type: string }
+                      session_id: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: me
+      summary: Current owner + CSRF token
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the current owner session
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change owner password (revokes all other sessions)
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password, description: At least 10 characters with letters and digits }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/sessions:
+    get:
+      tags: [Auth]
+      operationId: listOwnerSessions
+      summary: List active owner sessions
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /auth/sessions/{id}:
+    delete:
+      tags: [Auth]
+      operationId: revokeOwnerSession
+      summary: Revoke an owner session
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /auth/profile:
+    put:
+      tags: [Auth]
+      operationId: updateOwnerProfile
+      summary: Update the single owner profile
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, username]
+              properties:
+                name: { type: string }
+                username: { type: string }
+                email: { type: string, nullable: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ───────────────────────────── Overview & Notifications ─────────────────────────────
+  /dashboard/overview:
+    get:
+      tags: [Overview]
+      operationId: dashboardOverview
+      summary: Aggregated control-center statistics, charts, recent events and health
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /search:
+    get:
+      tags: [Overview]
+      operationId: search
+      summary: Global search across applications, schemas and campaigns
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /notifications:
+    get:
+      tags: [Overview]
+      operationId: listNotifications
+      summary: Owner notifications + unread count
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 30, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /notifications/read-all:
+    post:
+      tags: [Overview]
+      operationId: markAllNotificationsRead
+      summary: Mark every notification as read
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /notifications/{id}/read:
+    post:
+      tags: [Overview]
+      operationId: markNotificationRead
+      summary: Mark one notification as read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Applications ─────────────────────────────
+  /apps:
+    get:
+      tags: [Applications]
+      operationId: listApps
+      summary: List applications with summary metrics
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [active, disabled] } }
+        - { name: category, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Applications]
+      operationId: registerApp
+      summary: Register an Android application and provision credentials, modules and default config
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, package_name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                package_name: { type: string, example: com.amiraligrr.example }
+                description: { type: string, maxLength: 2000 }
+                category: { type: string, enum: [game, utility, productivity, lifestyle, education, finance, health, social, entertainment, other] }
+                icon: { type: string, description: Base64 PNG/JPEG/WebP data URL (max 512 KB) }
+                current_version: { type: string, default: 1.0.0 }
+                myket_url: { type: string, format: uri, nullable: true }
+                bazaar_url: { type: string, format: uri, nullable: true }
+                website_url: { type: string, format: uri, nullable: true }
+                modules: { type: object, additionalProperties: { type: boolean } }
+      responses:
+        '201':
+          description: Application created; includes the public client key (also revealable later)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCreatedResponse' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /apps/{id}:
+    get:
+      tags: [Applications]
+      operationId: getApp
+      summary: Application detail with modules, verification, connections, stats and recent activity
+      parameters: [{ $ref: '#/components/parameters/AppIdPath' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Applications]
+      operationId: updateApp
+      summary: Edit application identity and store links
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Applications]
+      operationId: deleteApp
+      summary: Permanently delete an application and all related data (typed package-name confirmation required)
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, description: Exact package name }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /apps/{id}/status:
+    post:
+      tags: [Applications]
+      operationId: setAppStatus
+      summary: Enable or disable an application
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, disabled] }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /apps/{id}/regenerate-key:
+    post:
+      tags: [Applications]
+      operationId: regenerateAppKey
+      summary: Regenerate the public client API key (old key stops working immediately)
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /apps/{id}/key:
+    get:
+      tags: [Applications]
+      operationId: revealAppKey
+      summary: Reveal the public client API key (audited)
+      parameters: [{ $ref: '#/components/parameters/AppIdPath' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /apps/{id}/modules:
+    get:
+      tags: [Applications]
+      operationId: getAppModules
+      summary: List modules and enabled flags
+      parameters: [{ $ref: '#/components/parameters/AppIdPath' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    put:
+      tags: [Applications]
+      operationId: setAppModules
+      summary: Enable or disable infrastructure modules for an application
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modules]
+              properties:
+                modules:
+                  type: object
+                  additionalProperties: { type: boolean }
+                  example: { analytics: true, records: true, our_apps: true, ads: true, remote_config: true, branding: true, error_reports: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /apps/{id}/ai-instructions:
+    get:
+      tags: [Applications]
+      operationId: generateAiInstructions
+      summary: Generate application-specific AI integration instructions (never contains admin secrets)
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { name: format, in: query, schema: { type: string, enum: [json, markdown], default: json } }
+        - { name: download, in: query, schema: { type: boolean }, description: With format=markdown, adds an attachment header }
+      responses:
+        '200':
+          description: Instructions as JSON envelope or raw markdown
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, additionalProperties: true }
+            text/markdown:
+              schema: { type: string }
+  /apps/{id}/purge:
+    post:
+      tags: [Applications]
+      operationId: purgeAppData
+      summary: Delete selected data scopes of an application (typed package-name confirmation required)
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scopes, confirm]
+              properties:
+                scopes:
+                  type: array
+                  items: { type: string, enum: [events, sessions, users, records, errors, ads, all_data] }
+                confirm: { type: string, description: Exact package name }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ───────────────────────────── Analytics ─────────────────────────────
+  /analytics/overview:
+    get:
+      tags: [Analytics]
+      operationId: analyticsOverview
+      summary: Metrics, trends, retention, breakdowns, comparison and cohorts
+      parameters:
+        - { name: app_id, in: query, schema: { type: string }, description: Public App ID (omit for all applications) }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+        - { name: version, in: query, schema: { type: string } }
+        - { name: event_name, in: query, schema: { type: string }, description: Adds event_focus and filters event breakdown }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /analytics/versions:
+    get:
+      tags: [Analytics]
+      operationId: analyticsVersions
+      summary: Known app versions for the version filter
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /events:
+    get:
+      tags: [Analytics]
+      operationId: listEvents
+      summary: Paginated event log with filters
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: name, in: query, schema: { type: string } }
+        - { name: version, in: query, schema: { type: string } }
+        - { name: installation_id, in: query, schema: { type: string } }
+        - { name: session_uid, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+  /events/{id}:
+    get:
+      tags: [Analytics]
+      operationId: getEvent
+      summary: Event detail with decoded properties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── Users & Sessions ─────────────────────────────
+  /users:
+    get:
+      tags: [Users & Sessions]
+      operationId: listUsers
+      summary: App-scoped anonymous installations (user explorer)
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: version, in: query, schema: { type: string } }
+        - { name: identified, in: query, schema: { type: string, enum: [yes, no] } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+        - { name: sort, in: query, schema: { type: string, enum: [last_seen_at, first_seen_at, session_count, total_events, active_days] } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+  /users/{id}:
+    get:
+      tags: [Users & Sessions]
+      operationId: getUser
+      summary: Installation detail with sessions, recent events, identity links and device info
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sessions:
+    get:
+      tags: [Users & Sessions]
+      operationId: listSessions
+      summary: Session explorer
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: installation_id, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: version, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+  /sessions/{id}:
+    get:
+      tags: [Users & Sessions]
+      operationId: getSession
+      summary: Session detail with ordered event timeline
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── Dynamic Data ─────────────────────────────
+  /schemas:
+    get:
+      tags: [Dynamic Data]
+      operationId: listSchemas
+      summary: List record schemas
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Dynamic Data]
+      operationId: createSchema
+      summary: Create a record schema
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SchemaRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /schemas/{id}:
+    get:
+      tags: [Dynamic Data]
+      operationId: getSchema
+      summary: Schema detail
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Dynamic Data]
+      operationId: updateSchema
+      summary: Update a schema (compatible changes only while records exist)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SchemaRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Dynamic Data]
+      operationId: deleteSchema
+      summary: Delete a schema (requires force=true when records exist)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: force, in: query, schema: { type: boolean, default: false } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /schemas/{id}/docs:
+    get:
+      tags: [Dynamic Data]
+      operationId: schemaDocs
+      summary: Auto-generated schema API documentation (markdown + example)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /schemas/{id}/stats:
+    get:
+      tags: [Dynamic Data]
+      operationId: schemaStats
+      summary: Record statistics for a schema (total, today, unique users, 7-day series)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /records:
+    get:
+      tags: [Dynamic Data]
+      operationId: listRecords
+      summary: Record Explorer (controlled query builder, validated filters only)
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: schema_id, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+        - { name: sort, in: query, schema: { type: string, enum: [created_at, updated_at, id], default: created_at } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
+        - { name: 'filters[field]', in: query, style: deepObject, explode: true, schema: { type: object, additionalProperties: { type: string } }, description: Exact-match field filters; requires schema_id }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Dynamic Data]
+      operationId: createRecordAdmin
+      summary: Create a validated record from the dashboard
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [application_id, schema_id, data]
+              properties:
+                application_id: { type: string }
+                schema_id: { type: integer }
+                data: { type: object, additionalProperties: true }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /records/export:
+    get:
+      tags: [Dynamic Data]
+      operationId: exportRecords
+      summary: Export filtered records as CSV or JSON (streamed)
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [csv, json], default: csv } }
+        - { name: limit, in: query, schema: { type: integer, default: 10000, minimum: 1, maximum: 50000 } }
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: schema_id, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+        - { name: sort, in: query, schema: { type: string, enum: [created_at, updated_at, id] } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc] } }
+      responses:
+        '200':
+          description: Exported file stream
+          content:
+            text/csv:
+              schema: { type: string }
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DynamicRecord' } }
+  /records/stats:
+    get:
+      tags: [Dynamic Data]
+      operationId: recordStats
+      summary: Record stats (query-parameter variant of schema stats)
+      parameters:
+        - { name: schema_id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /records/{id}:
+    get:
+      tags: [Dynamic Data]
+      operationId: getRecord
+      summary: Record detail
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Dynamic Data]
+      operationId: updateRecord
+      summary: Replace record data (re-validated and re-indexed)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { type: object, additionalProperties: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Dynamic Data]
+      operationId: deleteRecord
+      summary: Delete a record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Internal Ads ─────────────────────────────
+  /ads/campaigns:
+    get:
+      tags: [Internal Ads]
+      operationId: listCampaigns
+      summary: List campaigns with live stats
+      parameters:
+        - { name: app_id, in: query, schema: { type: string }, description: Filter by source application }
+        - { name: status, in: query, schema: { type: string, enum: [active, paused, scheduled, ended, exhausted] } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Internal Ads]
+      operationId: createCampaign
+      summary: Create an internal cross-promotion campaign
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /ads/campaigns/{id}:
+    get:
+      tags: [Internal Ads]
+      operationId: getCampaign
+      summary: Campaign detail with daily series and placement performance
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Internal Ads]
+      operationId: updateCampaign
+      summary: Update campaign fields, targeting, placements or image
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Internal Ads]
+      operationId: deleteCampaign
+      summary: Delete a campaign and its ad statistics
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /ads/campaigns/{id}/toggle:
+    post:
+      tags: [Internal Ads]
+      operationId: toggleCampaign
+      summary: Activate or pause a campaign
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /ads/performance:
+    get:
+      tags: [Internal Ads]
+      operationId: adsPerformance
+      summary: Impressions, clicks, CTR, reach, daily series, placement and campaign breakdown
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/FromDate' }
+        - { $ref: '#/components/parameters/ToDate' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /ads/placements:
+    get:
+      tags: [Internal Ads]
+      operationId: adPlacements
+      summary: Placement routing per application (Tapsell vs ARION separation note)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Our Apps ─────────────────────────────
+  /our-apps:
+    get:
+      tags: [Our Apps]
+      operationId: listCatalog
+      summary: Our Apps catalog entries with visibility and release status
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /our-apps/order:
+    put:
+      tags: [Our Apps]
+      operationId: reorderCatalog
+      summary: Reorder the catalog (assigns sort_order by list position)
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: string }, example: [app_1234567890ab] }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /our-apps/{id}:
+    patch:
+      tags: [Our Apps]
+      operationId: updateCatalogEntry
+      summary: Update catalog metadata for an application
+      parameters:
+        - { $ref: '#/components/parameters/AppIdPath' }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description: { type: string, nullable: true }
+                category: { type: string }
+                current_version: { type: string }
+                myket_url: { type: string, format: uri, nullable: true }
+                bazaar_url: { type: string, format: uri, nullable: true }
+                website_url: { type: string, format: uri, nullable: true }
+                catalog_listed: { type: boolean }
+                release_status: { type: string, enum: [released, beta, coming_soon, hidden] }
+                sort_order: { type: integer, minimum: 0 }
+                icon: { type: string, description: Base64 image data URL }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Remote Config ─────────────────────────────
+  /config:
+    get:
+      tags: [Remote Config]
+      operationId: getConfig
+      summary: List configuration keys and recent history for an application
+      parameters:
+        - { name: app_id, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /config/{app_id}/history:
+    get:
+      tags: [Remote Config]
+      operationId: getConfigHistory
+      summary: Configuration change history
+      parameters:
+        - { name: app_id, in: path, required: true, schema: { type: string } }
+        - { name: key, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 300 } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /config/{app_id}/{key}:
+    put:
+      tags: [Remote Config]
+      operationId: setConfigValue
+      summary: Create or update a configuration value (validated, versioned, audited)
+      parameters:
+        - { name: app_id, in: path, required: true, schema: { type: string } }
+        - { name: key, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_]{1,79}$' } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { description: Must match the declared/inferred type }
+                type: { type: string, enum: [boolean, integer, number, string, json], description: Required only for custom keys when type cannot be inferred }
+                description: { type: string, maxLength: 255 }
+                note: { type: string, maxLength: 255 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Remote Config]
+      operationId: deleteConfigValue
+      summary: Delete a configuration key (SDK falls back to its safe default)
+      parameters:
+        - { name: app_id, in: path, required: true, schema: { type: string } }
+        - { name: key, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── System & Security ─────────────────────────────
+  /system/health:
+    get:
+      tags: [System & Security]
+      operationId: systemHealth
+      summary: Detailed component health, request volume, errors, jobs and storage
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /system/api-logs:
+    get:
+      tags: [System & Security]
+      operationId: apiLogs
+      summary: Paginated API request logs
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: method, in: query, schema: { type: string } }
+        - { name: status_class, in: query, schema: { type: string, enum: [2xx, 4xx, 5xx] } }
+        - { name: errors_only, in: query, schema: { type: boolean } }
+        - { name: path, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+  /security/audit-logs:
+    get:
+      tags: [System & Security]
+      operationId: auditLogs
+      summary: Paginated audit trail
+      parameters:
+        - { name: actor_type, in: query, schema: { type: string, enum: [owner, application, system] } }
+        - { name: action, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+  /security/errors:
+    get:
+      tags: [System & Security]
+      operationId: listErrorReports
+      summary: Error reports reported by SDK clients
+      parameters:
+        - { name: app_id, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [open, resolved, ignored] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200': { $ref: '#/components/responses/Paginated' }
+  /security/errors/{id}:
+    patch:
+      tags: [System & Security]
+      operationId: updateErrorReport
+      summary: Resolve, ignore or reopen an error report
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [open, resolved, ignored] }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Settings & Backups ─────────────────────────────
+  /settings:
+    get:
+      tags: [Settings & Backups]
+      operationId: getSettings
+      summary: Effective platform settings, owner profile and system info
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    put:
+      tags: [Settings & Backups]
+      operationId: updateSettings
+      summary: Update one or more settings groups
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Partial map of groups (general, branding, api, retention, backup, security, notifications)
+              properties:
+                general: { type: object, additionalProperties: true }
+                branding: { type: object, additionalProperties: true }
+                api: { type: object, additionalProperties: true }
+                retention: { type: object, additionalProperties: true }
+                backup: { type: object, additionalProperties: true }
+                security: { type: object, additionalProperties: true }
+                notifications: { type: object, additionalProperties: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /backups:
+    get:
+      tags: [Settings & Backups]
+      operationId: listBackups
+      summary: List database backups
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Settings & Backups]
+      operationId: createBackup
+      summary: Create a compressed SQL backup now
+      parameters: [{ $ref: '#/components/parameters/CsrfHeader' }]
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /backups/{id}/download:
+    get:
+      tags: [Settings & Backups]
+      operationId: downloadBackup
+      summary: Download a completed backup (.sql.gz)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gzip-compressed SQL dump
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /backups/{id}:
+    delete:
+      tags: [Settings & Backups]
+      operationId: deleteBackup
+      summary: Delete a backup record and its file
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/CsrfHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Documentation ─────────────────────────────
+  /docs:
+    get:
+      tags: [Documentation]
+      operationId: listDocs
+      summary: Documentation catalog
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /docs/{slug}:
+    get:
+      tags: [Documentation]
+      operationId: getDoc
+      summary: Documentation markdown content
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── SDK — Client API ─────────────────────────────
+  /sdk/connect:
+    post:
+      tags: [SDK — Events & Identity]
+      operationId: sdkConnect
+      summary: Initialize SDK handshake, register installation and report modules
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installation_id, sdk_version]
+              properties:
+                installation_id: { type: string, minLength: 6, maxLength: 80 }
+                sdk_version: { type: string, example: 1.0.0 }
+                app_version: { type: string, example: 2.1.0 }
+                platform: { type: string, example: android }
+                os_version: { type: string, example: '14' }
+                device_model: { type: string, example: Pixel 8 }
+                locale: { type: string, example: fa-IR }
+                modules: { type: array, items: { type: string, enum: [analytics, records, our_apps, ads, remote_config, branding, error_reports] } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /sdk/events:
+    post:
+      tags: [SDK — Events & Identity]
+      operationId: sdkIngestEvents
+      summary: Ingest a batch of analytics events (idempotent by event id; per-item validation)
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installation_id, events]
+              properties:
+                installation_id: { type: string }
+                session_id: { type: string }
+                app_version: { type: string }
+                sdk_version: { type: string }
+                platform: { type: string }
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [id, name, timestamp]
+                    properties:
+                      id: { type: string, description: Client event UUID for idempotency }
+                      name: { type: string, example: screen_view }
+                      timestamp: { description: ISO-8601 string or epoch seconds/milliseconds }
+                      session_id: { type: string }
+                      properties: { type: object, additionalProperties: true, description: Max 8 KB serialized }
+      responses:
+        '200':
+          description: Per-item ingestion report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      received: { type: integer }
+                      accepted: { type: integer }
+                      duplicates: { type: integer }
+                      rejected_count: { type: integer }
+                      rejected: { type: array, items: { type: object } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /sdk/identify:
+    post:
+      tags: [SDK — Events & Identity]
+      operationId: sdkIdentify
+      summary: Link an app-scoped external user id to an installation (attribution, never authentication proof)
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installation_id, user_id]
+              properties:
+                installation_id: { type: string }
+                user_id: { type: string, maxLength: 128 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /sdk/schemas:
+    get:
+      tags: [SDK — Records]
+      operationId: sdkListSchemas
+      summary: List enabled record schemas for the authenticated application
+      security: [{ clientKey: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /sdk/records:
+    post:
+      tags: [SDK — Records]
+      operationId: sdkCreateRecord
+      summary: Submit a schema-validated dynamic record for the authenticated application
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schema, data]
+              properties:
+                schema: { type: string, example: wheel_spin }
+                data: { type: object, additionalProperties: true }
+                installation_id: { type: string }
+      responses:
+        '201':
+          description: Record stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      schema: { type: string }
+                      created_at: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Record does not match its schema (`record_validation_failed`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /sdk/our-apps:
+    get:
+      tags: [SDK — Catalog & Ads]
+      operationId: sdkOurApps
+      summary: Official catalog of the owner's applications
+      security: [{ clientKey: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /sdk/ads:
+    get:
+      tags: [SDK — Catalog & Ads]
+      operationId: sdkLoadAds
+      summary: Eligible active internal campaigns for a placement (respects targeting, dates, priority and caps)
+      security: [{ clientKey: [] }]
+      parameters:
+        - { name: placement, in: query, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_]{1,63}$' } }
+        - { name: installation_id, in: query, schema: { type: string } }
+        - { name: session_id, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 3, minimum: 1, maximum: 5 } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sdk/ads/impression:
+    post:
+      tags: [SDK — Catalog & Ads]
+      operationId: sdkRecordImpression
+      summary: Record an idempotent ad impression
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [campaign_id, placement, impression_id]
+              properties:
+                campaign_id: { type: integer }
+                placement: { type: string }
+                impression_id: { type: string, minLength: 8, maxLength: 80 }
+                installation_id: { type: string }
+                session_id: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /sdk/ads/click:
+    post:
+      tags: [SDK — Catalog & Ads]
+      operationId: sdkRecordClick
+      summary: Record an idempotent ad click
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [campaign_id, placement, click_id]
+              properties:
+                campaign_id: { type: integer }
+                placement: { type: string }
+                click_id: { type: string, minLength: 8, maxLength: 80 }
+                impression_id: { type: string }
+                installation_id: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /sdk/config:
+    get:
+      tags: [SDK — Remote Config]
+      operationId: sdkGetConfig
+      summary: Fetch remote configuration for the authenticated application (ETag enabled)
+      security: [{ clientKey: [] }]
+      parameters:
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: Configuration payload
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      version: { type: integer }
+                      updated_at: { type: string, nullable: true }
+                      config: { type: object, additionalProperties: true }
+        '304':
+          description: Not modified (ETag matches)
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sdk/errors:
+    post:
+      tags: [SDK — Error Reports]
+      operationId: sdkReportError
+      summary: Report a handled exception (idempotent by error_uid)
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, maxLength: 500 }
+                stack_trace: { type: string, maxLength: 20000 }
+                context: { type: object, additionalProperties: true }
+                occurred_at: { type: string, format: date-time }
+                error_uid: { type: string }
+                installation_id: { type: string }
+                app_version: { type: string }
+                sdk_version: { type: string }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    ownerSession:
+      type: apiKey
+      in: cookie
+      name: arion_session
+      description: Owner session cookie. Write requests also require the X-CSRF-Token header.
+    clientKey:
+      type: apiKey
+      in: header
+      name: X-ARION-Key
+      description: Public application client key (`arion_pk_…`). Bearer token form is also accepted.
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: { type: string }
+      description: CSRF token returned by login or GET /auth/me; required on all owner write requests.
+    AppIdPath:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+      description: Public App ID (`app_…`) or numeric application id.
+    FromDate:
+      name: from
+      in: query
+      schema: { type: string, format: date }
+      description: Start date (UTC, YYYY-MM-DD). Range max 366 days.
+    ToDate:
+      name: to
+      in: query
+      schema: { type: string, format: date }
+      description: End date (UTC, YYYY-MM-DD), inclusive.
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+  responses:
+    Ok:
+      description: Success envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: {}
+              meta: { $ref: '#/components/schemas/PaginationMeta' }
+    Created:
+      description: Resource created
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: {}
+    Paginated:
+      description: Paginated success envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { type: array, items: {} }
+              meta: { $ref: '#/components/schemas/PaginationMeta' }
+    Unauthorized:
+      description: Authentication required or invalid credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Not allowed (CSRF invalid, application disabled, module disabled)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: Resource conflict
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ValidationError:
+      description: Validation failed (422)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TooManyRequests:
+      description: Rate limited (429), see Retry-After header
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+  schemas:
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        total_pages: { type: integer }
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: validation_error }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+    Owner:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        email: { type: string, nullable: true }
+        name: { type: string }
+        last_login_at: { type: string, nullable: true }
+        created_at: { type: string, nullable: true }
+    Application:
+      type: object
+      properties:
+        id: { type: integer }
+        app_id: { type: string, example: app_1234567890ab }
+        name: { type: string }
+        package_name: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string }
+        icon_url: { type: string }
+        current_version: { type: string }
+        myket_url: { type: string, nullable: true }
+        bazaar_url: { type: string, nullable: true }
+        website_url: { type: string, nullable: true }
+        status: { type: string, enum: [active, disabled] }
+        client_key_prefix: { type: string }
+        sdk_version: { type: string, nullable: true }
+        connection_status: { type: string, enum: [connected, idle, disconnected, never] }
+        config_version: { type: integer }
+        catalog_listed: { type: boolean }
+        release_status: { type: string, enum: [released, beta, coming_soon, hidden] }
+        sort_order: { type: integer }
+        created_at: { type: string }
+        updated_at: { type: string }
+    AppCreatedResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            app: { $ref: '#/components/schemas/Application' }
+            client_api_key: { type: string, description: Public client key — safe for APK embedding }
+            key_note: { type: string }
+    AppUpdateRequest:
+      type: object
+      properties:
+        name: { type: string }
+        package_name: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string }
+        current_version: { type: string }
+        myket_url: { type: string, nullable: true }
+        bazaar_url: { type: string, nullable: true }
+        website_url: { type: string, nullable: true }
+        icon: { type: string, description: Base64 image data URL; omit to keep current icon }
+    SchemaField:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
+        type: { type: string, enum: [string, integer, decimal, boolean, date, datetime, json, enum] }
+        required: { type: boolean, default: false }
+        indexed: { type: boolean, default: false, description: Not allowed for json; max 10 indexed fields per schema }
+        default: { description: Validated against the field type }
+        max_length: { type: integer, minimum: 1, maximum: 5000, description: string fields only }
+        min_length: { type: integer, minimum: 0 }
+        min: { type: number }
+        max: { type: number }
+        enum: { type: array, items: { type: string }, description: Required for enum fields }
+        description: { type: string, maxLength: 255 }
+    SchemaRequest:
+      type: object
+      required: [name, fields]
+      properties:
+        application_id: { type: string, description: Required when creating }
+        name: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
+        description: { type: string, maxLength: 500 }
+        fields: { type: array, items: { $ref: '#/components/schemas/SchemaField' } }
+        retention_days: { type: integer, nullable: true, minimum: 1, maximum: 3650 }
+        enabled: { type: boolean }
+    DynamicRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        application_id: { type: integer }
+        app_id: { type: string }
+        app_name: { type: string }
+        schema_id: { type: integer }
+        schema_name: { type: string }
+        installation_uid: { type: string, nullable: true }
+        external_user_id: { type: string, nullable: true }
+        data: { type: object, additionalProperties: true }
+        created_at: { type: string }
+        updated_at: { type: string }
+    CampaignPlacement:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{1,63}$' }
+        daily_cap: { type: integer, nullable: true, minimum: 1, maximum: 1000 }
+        session_cap: { type: integer, nullable: true, minimum: 1, maximum: 1000 }
+    CampaignRequest:
+      type: object
+      required: [name, title, destination_type, source_app_ids, placements]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        image: { type: string, description: Base64 image data URL }
+        destination_type: { type: string, enum: [app, url] }
+        destination_app_id: { type: integer, nullable: true, description: Required for destination_type=app }
+        destination_url: { type: string, format: uri, nullable: true, description: Required for destination_type=url }
+        source_app_ids: { type: array, items: { type: integer }, description: Numeric application ids }
+        placements: { type: array, items: { $ref: '#/components/schemas/CampaignPlacement' } }
+        starts_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
+        priority: { type: integer, minimum: 0, maximum: 1000, default: 0 }
+        active: { type: boolean, default: true }
+        impression_limit: { type: integer, nullable: true, minimum: 1 }

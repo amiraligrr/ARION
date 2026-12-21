@@ -40,7 +40,15 @@ final class DocsService
 
     public static function docsDir(): string
     {
-        return rtrim((string) Env::get('ARION_DOCS_PATH', dirname(__DIR__, 3) . '/docs'), '/');
+        $dir = trim((string) Env::get('ARION_DOCS_PATH', ''));
+        if ($dir === '') {
+            return dirname(__DIR__, 3) . '/docs';
+        }
+        if (!str_starts_with($dir, '/')) {
+            // Relative paths are resolved from the backend root (shared-hosting layout: backend/docs).
+            return dirname(__DIR__, 2) . '/' . trim($dir, '/');
+        }
+        return rtrim($dir, '/');
     }
 
     public static function list(): array

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="ARIONBrandingView">
+        <attr name="arionBrandingVariant" format="enum">
+            <enum name="full" value="0" />
+            <enum name="compact" value="1" />
+            <enum name="logo" value="2" />
+        </attr>
+        <attr name="arionBrandingTheme" format="enum">
+            <enum name="auto" value="0" />
+            <enum name="dark" value="1" />
+            <enum name="light" value="2" />
+        </attr>
+    </declare-styleable>
+</resources>

@@ -522,11 +522,12 @@ Status of verification is recorded in [`docs/testing.md`](docs/testing.md). Only
 
 | Area | Status |
 | --- | --- |
-| Backend core, migrations, auth, apps, analytics, ingestion, dynamic records, schema engine, internal ads, catalog, remote config, system health, logs, settings, backups, jobs, AI instruction generation | **Implemented** — end-to-end smoke suite passing locally against MariaDB |
-| Dashboard (Next.js static-exportable, EN/FA, RTL, dark/light, all sections) | In active development in this repository |
-| Android SDK (Kotlin) + sample app | In active development in this repository |
-| Documentation set + OpenAPI + `AI_IMPLEMENTATION.md` | Being finalized alongside the SDK |
-| Shared-host deployment | Prepared via static export + backend layout; credentials and environment configuration are never stored in the repository |
+| Backend core, migrations, auth, apps, analytics, ingestion, dynamic records, schema engine, internal ads, catalog, remote config, system health, logs, settings, backups, jobs, AI instruction generation | **Implemented & verified** — 106/106 API checks pass locally (PHP 8.3.38 / MariaDB 10.11) and on the shared-host deployment (PHP 8.5.13 / MariaDB 10.3.39) |
+| Dashboard (Next.js static-exportable, EN/FA, RTL, dark/light, all sections) | **Implemented & verified** — strict TypeScript passes, static export builds, Playwright crawl passes in Persian and English locally and live |
+| Android SDK (Kotlin) + sample app | **Implemented & verified** — 9/9 unit tests pass, `arion-sdk` AAR and sample APK assemble with Gradle 8.13 / AGP 8.13.0 / Kotlin 2.2.10 |
+| Documentation set + OpenAPI + `AI_IMPLEMENTATION.md` | **Implemented** — 25 guides + OpenAPI (89 operations ↔ 89 routes verified in sync); served in the dashboard Docs section |
+| Shared-host deployment | **Deployed** to the owner's PHP + MariaDB shared host (static dashboard + `/api/v1` PHP backend, `.env` protected returning 403, HTTPS enforced, cron endpoint available) |
+| On-device SDK instrumentation against production | Recommended final owner check: build the sample app with a real public key and launch it on a device/emulator |
 
 ---
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mandatory ARION attribution — exact wording, never translate or shorten. -->
+    <string name="arion_powered_by">Powered by ARION</string>
+    <string name="arion_network_name">(Amiraligrr Resource &amp; Infrastructure Operations Network)</string>
+    <string name="arion_founding_line">founded by Amiraligrr , for everyone , everywhere</string>
+    <string name="arion_logo_desc">ARION logo</string>
+</resources>

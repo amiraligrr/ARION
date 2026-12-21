@@ -35,7 +35,9 @@ final class IntegrationDocService
         $appId = $app['app_id'];
         $appName = $app['name'];
         $branding = is_array($config['branding'] ?? null) ? $config['branding'] : [];
-        $variant = $branding['variant'] ?? 'full';
+        $configuredVariant = (string) ($branding['variant'] ?? 'full');
+        // "none" is not a code sample variant; the full attribution is mandatory in About screens.
+        $variant = in_array($configuredVariant, ['full', 'compact', 'logo'], true) ? $configuredVariant : 'full';
         $theme = $branding['theme'] ?? 'auto';
         $showOnAbout = array_key_exists('show_on_about', $branding) ? (bool) $branding['show_on_about'] : true;
         $showCompact = (bool) ($branding['show_compact_footer'] ?? false);
@@ -275,7 +277,7 @@ final class IntegrationDocService
             $l[] = '';
             $l[] = '```kotlin';
             $l[] = '// Or programmatically:';
-            $l[] = "val branding = ARIONBrandingView(context).apply { setVariant(ARIONBrandingView.Variant.{$variant}) }";
+            $l[] = "val branding = ARIONBrandingView(context).apply { variant = ARIONBrandingView.Variant." . strtoupper($variant) . ' }';
             $l[] = 'aboutContainer.addView(branding)';
             $l[] = '```';
             $l[] = '';
@@ -301,7 +303,11 @@ final class IntegrationDocService
         $l[] = 'props.put("screen", "home");';
         $l[] = 'ARION.track("screen_view", props);';
         $l[] = 'ARION.identify("user-12345");';
-        $l[] = 'ARION.INSTANCE.getConfig().getBool("maintenance_mode", false);';
+        $l[] = 'boolean maintenance = ARION.getConfig().getBool("maintenance_mode", false);';
+        $l[] = 'ARION.getAds().load("home_native", new ArionCallback<List<ArionAd>>() {';
+        $l[] = '    @Override public void onSuccess(List<ArionAd> ads) { /* render or ignore */ }';
+        $l[] = '    @Override public void onError(ArionException error) { /* continue normally */ }';
+        $l[] = '});';
         $l[] = '```';
         $l[] = '';
         $l[] = '## 6. Security rules for the AI agent';

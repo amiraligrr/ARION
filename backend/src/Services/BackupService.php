@@ -117,6 +117,18 @@ final class BackupService
                 $error = 'Backup file was not created or is empty.';
             }
         }
+
+        // Portable fallback for shared hosts where mysqldump is unavailable or fails.
+        $usedFallback = false;
+        if ($error !== null) {
+            $fallbackError = self::createPhpDump($path);
+            if ($fallbackError === null) {
+                $error = null;
+                $usedFallback = true;
+            } else {
+                $error .= ' | PHP fallback failed: ' . $fallbackError;
+            }
+        }
         $durationMs = (int) round((microtime(true) - $started) * 1000);
 
         if ($error !== null) {
@@ -131,6 +143,9 @@ final class BackupService
         }
 
         $size = (int) filesize($path);
+        if ($usedFallback) {
+            $durationMs = (int) round((microtime(true) - $started) * 1000);
+        }
         Database::execute('UPDATE backups SET status = "completed", size_bytes = ?, message = NULL WHERE id = ?', [$size, $id]);
         self::recordJob('backup', 'success', "Backup {$filename} completed ({$size} bytes).", $durationMs);
         AuditService::log($ownerId !== null ? 'owner' : 'system', $ownerId !== null ? (string) $ownerId : null, 'backup.completed', 'backup', (string) $id, ['trigger' => $trigger, 'filename' => $filename, 'size_bytes' => $size]);
@@ -147,6 +162,76 @@ final class BackupService
              ON DUPLICATE KEY UPDATE last_run_at = UTC_TIMESTAMP(), last_status = VALUES(last_status), last_message = VALUES(last_message), duration_ms = VALUES(duration_ms), updated_at = UTC_TIMESTAMP()',
             [$job, $status, substr($message, 0, 500), $durationMs]
         );
+    }
+
+    /**
+     * Pure-PHP SQL dump fallback (gzip via zlib). Returns null on success or an error string.
+     */
+    private static function createPhpDump(string $path): ?string
+    {
+        if (!function_exists('gzopen')) {
+            return 'zlib extension is not available';
+        }
+        $gz = @gzopen($path, 'wb6');
+        if ($gz === false) {
+            return 'unable to open backup file for writing';
+        }
+        try {
+            $pdo = Database::pdo();
+            $dbName = (string) Env::get('DB_NAME', 'arion');
+            gzwrite($gz, "-- ARION PHP fallback backup\n-- Database: {$dbName}\n-- Generated: " . gmdate('c') . "\n\n");
+            gzwrite($gz, "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
+            $tables = $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+            $creates = [];
+            foreach ($tables as $table) {
+                $safe = str_replace('`', '``', (string) $table);
+                $create = $pdo->query("SHOW CREATE TABLE `{$safe}`")->fetch(\PDO::FETCH_NUM);
+                $ddl = (string) ($create[1] ?? '');
+                $creates[$table] = $ddl;
+                gzwrite($gz, "DROP TABLE IF EXISTS `{$safe}`;\n{$ddl};\n\n");
+            }
+            foreach ($tables as $table) {
+                $safe = str_replace('`', '``', (string) $table);
+                $columns = $pdo->query("SHOW COLUMNS FROM `{$safe}`")->fetchAll(\PDO::FETCH_COLUMN);
+                if ($columns === []) {
+                    continue;
+                }
+                $colList = implode(', ', array_map(fn (string $c) => '`' . str_replace('`', '``', $c) . '`', $columns));
+                $stmt = $pdo->query("SELECT * FROM `{$safe}`");
+                $batch = [];
+                while (($row = $stmt->fetch(\PDO::FETCH_ASSOC)) !== false) {
+                    $values = [];
+                    foreach ($row as $value) {
+                        if ($value === null) {
+                            $values[] = 'NULL';
+                        } elseif (is_int($value) || is_float($value)) {
+                            $values[] = (string) $value;
+                        } else {
+                            $values[] = $pdo->quote((string) $value);
+                        }
+                    }
+                    $batch[] = '(' . implode(',', $values) . ')';
+                    if (count($batch) >= 100) {
+                        gzwrite($gz, "INSERT INTO `{$safe}` ({$colList}) VALUES\n" . implode(",\n", $batch) . ";\n");
+                        $batch = [];
+                    }
+                }
+                if ($batch !== []) {
+                    gzwrite($gz, "INSERT INTO `{$safe}` ({$colList}) VALUES\n" . implode(",\n", $batch) . ";\n");
+                }
+                gzwrite($gz, "\n");
+            }
+            gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n");
+            gzclose($gz);
+            if (!is_file($path) || filesize($path) === 0) {
+                return 'fallback dump produced an empty file';
+            }
+            return null;
+        } catch (\Throwable $e) {
+            @gzclose($gz);
+            @unlink($path);
+            return substr($e->getMessage(), 0, 200);
+        }
     }
 
     public static function prune(int $keep): int
