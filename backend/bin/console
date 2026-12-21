@@ -1,0 +1,161 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("CLI only\n");
+}
+
+require __DIR__ . '/../src/bootstrap.php';
+
+use Arion\Core\App;
+use Arion\Core\Env;
+use Arion\Core\Migrator;
+use Arion\Core\Settings;
+use Arion\Services\AuthService;
+use Arion\Services\BackupService;
+use Arion\Services\JobService;
+
+$args = array_slice($argv, 1);
+$command = $args[0] ?? 'help';
+$options = [];
+for ($i = 1; $i < count($args); $i++) {
+    if (str_starts_with($args[$i], '--')) {
+        $part = substr($args[$i], 2);
+        if (str_contains($part, '=')) {
+            [$k, $v] = explode('=', $part, 2);
+            $options[$k] = $v;
+        } else {
+            $next = $args[$i + 1] ?? null;
+            if ($next !== null && !str_starts_with($next, '--')) {
+                $options[$part] = $next;
+                $i++;
+            } else {
+                $options[$part] = true;
+            }
+        }
+    }
+}
+
+$output = static function (string $message): void {
+    fwrite(STDOUT, $message . "\n");
+};
+
+try {
+    switch ($command) {
+        case 'migrate':
+            $ran = Migrator::migrate();
+            $output($ran === [] ? 'Nothing to migrate.' : 'Applied migrations: ' . implode(', ', $ran));
+            break;
+
+        case 'migrate:status':
+            foreach (Migrator::status() as $row) {
+                $output(sprintf('%-32s %s', $row['migration'], $row['applied'] ? ('applied (batch ' . $row['batch'] . ', ' . $row['applied_at'] . ')') : 'pending'));
+            }
+            break;
+
+        case 'owner:create':
+            if (AuthService::ownerCount() > 0 && !isset($options['force'])) {
+                $output('An owner already exists. Use owner:password to change the password.');
+                break;
+            }
+            $username = (string) ($options['username'] ?? Env::get('ARION_OWNER_USERNAME', 'amiraligrr'));
+            $password = (string) ($options['password'] ?? Env::get('ARION_OWNER_PASSWORD', ''));
+            $name = (string) ($options['name'] ?? Env::get('ARION_OWNER_NAME', 'Amiraligrr'));
+            $email = isset($options['email']) ? (string) $options['email'] : Env::get('ARION_OWNER_EMAIL');
+            if ($password === '') {
+                fwrite(STDERR, "Owner password is required (--password or ARION_OWNER_PASSWORD).\n");
+                exit(1);
+            }
+            AuthService::createOwner($username, $name, $password, $email);
+            $output("Owner account created: {$username}");
+            break;
+
+        case 'owner:password':
+            $username = (string) ($options['username'] ?? Env::get('ARION_OWNER_USERNAME', 'amiraligrr'));
+            $password = (string) ($options['password'] ?? Env::get('ARION_OWNER_PASSWORD', ''));
+            if ($password === '') {
+                fwrite(STDERR, "New password is required (--password or ARION_OWNER_PASSWORD).\n");
+                exit(1);
+            }
+            if (!AuthService::updateOwnerPasswordByUsername($username, $password)) {
+                fwrite(STDERR, "Owner not found: {$username}\n");
+                exit(1);
+            }
+            $output("Password updated for {$username}; existing sessions were revoked.");
+            break;
+
+        case 'install':
+            $ran = Migrator::migrate();
+            $output($ran === [] ? 'Database already up to date.' : 'Applied migrations: ' . implode(', ', $ran));
+            if (AuthService::ownerCount() === 0) {
+                $username = (string) Env::get('ARION_OWNER_USERNAME', 'amiraligrr');
+                $password = (string) Env::get('ARION_OWNER_PASSWORD', '');
+                $name = (string) Env::get('ARION_OWNER_NAME', 'Amiraligrr');
+                $email = Env::get('ARION_OWNER_EMAIL');
+                if ($password !== '') {
+                    AuthService::createOwner($username, $name, $password, $email);
+                    $output("Owner account created: {$username}");
+                } else {
+                    $output('No owner exists yet. Set ARION_OWNER_PASSWORD and run owner:create.');
+                }
+            } else {
+                $output('Owner account already exists.');
+            }
+            break;
+
+        case 'jobs:run':
+            $job = (string) ($options['job'] ?? 'retention');
+            if (!in_array($job, JobService::JOBS, true)) {
+                fwrite(STDERR, "Unknown job. Available: " . implode(', ', JobService::JOBS) . "\n");
+                exit(1);
+            }
+            $result = JobService::run($job);
+            $output(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            break;
+
+        case 'jobs:tick':
+            $output(json_encode(JobService::tick(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            break;
+
+        case 'jobs:work':
+            $output('ARION worker started (retention hourly, scheduled backups when enabled).');
+            JobService::work();
+            break;
+
+        case 'backup:create':
+            $backup = BackupService::create('manual', null);
+            $output('Backup completed: ' . $backup['filename'] . ' (' . $backup['size_bytes'] . ' bytes)');
+            break;
+
+        case 'routes':
+            $app = App::build();
+            $output(json_encode($app->router()->listRoutes(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            break;
+
+        case 'settings:show':
+            $output(json_encode(Settings::all(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            break;
+
+        default:
+            $output('ARION console');
+            $output('Commands:');
+            $output('  migrate                       Run pending database migrations');
+            $output('  migrate:status                Show migration status');
+            $output('  install                       Run migrations and create the owner from env if missing');
+            $output('  owner:create [--username --password --name --email]');
+            $output('  owner:password [--username --password]');
+            $output('  jobs:run --job=retention|backup');
+            $output('  jobs:tick                     Run due jobs once');
+            $output('  jobs:work                     Run the background worker loop');
+            $output('  backup:create                 Create a database backup now');
+            $output('  routes                        List registered API routes (JSON)');
+            $output('  settings:show                 Show effective platform settings');
+            break;
+    }
+} catch (\Throwable $e) {
+    fwrite(STDERR, 'Error: ' . $e->getMessage() . "\n");
+    exit(1);
+}

@@ -1,0 +1,74 @@
+name: arion
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-arion}
+      MARIADB_USER: ${DB_USER:-arion}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-arion_secret}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-arion_root_secret}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - arion_db:/var/lib/mysql
+    ports:
+      - "${ARION_DB_PORT:-4311}:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./docker/php
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      ARION_ENV_FILE: /var/www/html/.env
+      ARION_DOCS_PATH: /var/www/docs
+      ARION_UPLOAD_PATH: /var/www/html/public/uploads
+      ARION_BACKUP_PATH: /var/backups/arion
+    volumes:
+      - ./backend:/var/www/html
+      - ./docs:/var/www/docs:ro
+      - arion_uploads:/var/www/html/public/uploads
+      - arion_backups:/var/backups/arion
+    ports:
+      - "${ARION_BACKEND_PORT:-4310}:80"
+
+  worker:
+    build:
+      context: ./docker/php
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      ARION_ENV_FILE: /var/www/html/.env
+      ARION_DOCS_PATH: /var/www/docs
+      ARION_UPLOAD_PATH: /var/www/html/public/uploads
+      ARION_BACKUP_PATH: /var/backups/arion
+      ARION_SKIP_INSTALL: "1"
+    volumes:
+      - ./backend:/var/www/html
+      - ./docs:/var/www/docs:ro
+      - arion_uploads:/var/www/html/public/uploads
+      - arion_backups:/var/backups/arion
+    command: ["php", "bin/console", "jobs:work"]
+
+volumes:
+  arion_db:
+  arion_uploads:
+  arion_backups:

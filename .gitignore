@@ -1,0 +1,54 @@
+# ── Secrets & local environment ───────────────────────────────
+.env
+.env.*
+!.env.example
+passes.txt
+pass*.txt
+*.pem
+*.key
+*.keystore
+*.jks
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# ── Runtime data & uploads ────────────────────────────────────
+backend/storage/
+backend/public/uploads/*
+!backend/public/uploads/.htaccess
+backend/public/brand/*.webp
+*.sql
+*.sql.gz
+!backend/database/migrations/*.sql
+
+# ── Root reference images (canonical copies live in branding/source) ──
+/Neon Purple ARION Orbit Logo-1.png
+/بنر.png
+/پنل نمونه.png
+
+# ── PHP / Python / OS ─────────────────────────────────────────
+vendor/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.log
+
+# ── Node / Next.js ────────────────────────────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+frontend/*.tsbuildinfo
+
+# ── Android / Gradle ──────────────────────────────────────────
+android-sdk/.gradle/
+android-sdk/**/build/
+android-sdk/local.properties
+*.apk
+*.aab
+*.iml
+.idea/
+
+# ── Misc ──────────────────────────────────────────────────────
+/tmp/
