@@ -526,8 +526,8 @@ Status of verification is recorded in [`docs/testing.md`](docs/testing.md). Only
 | Dashboard (Next.js static-exportable, EN/FA, RTL, dark/light, all sections) | **Implemented & verified** — strict TypeScript passes, static export builds, Playwright crawl passes in Persian and English locally and live |
 | Android SDK (Kotlin) + sample app | **Implemented & verified** — 9/9 unit tests pass, `arion-sdk` AAR and sample APK assemble with Gradle 8.13 / AGP 8.13.0 / Kotlin 2.2.10 |
 | Documentation set + OpenAPI + `AI_IMPLEMENTATION.md` | **Implemented** — 25 guides + OpenAPI (89 operations ↔ 89 routes verified in sync); served in the dashboard Docs section |
-| Shared-host deployment | **Deployed** to the owner's PHP + MariaDB shared host (static dashboard + `/api/v1` PHP backend, `.env` protected returning 403, HTTPS enforced, cron endpoint available) |
-| On-device SDK instrumentation against production | Recommended final owner check: build the sample app with a real public key and launch it on a device/emulator |
+| Shared-host deployment | **Deployed & verified** to the owner's PHP + MariaDB shared host (static dashboard + `/api/v1` PHP backend, `.env` protected returning 403, HTTPS enforced, cron endpoint available) |
+| On-device SDK verification | **Verified on Android 15 (API 35) emulator** against production: `ARION Sample` app connected, 7/7 modules verified, events/sessions/identify, dynamic record, error report, Remote Config 304 refresh + cache, Our Apps catalog, internal ad impression + click (CTR 100%), and all three branding variants rendered with exact wording |
 
 ---
 

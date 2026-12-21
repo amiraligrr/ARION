@@ -86,9 +86,30 @@ cd android-sdk
 - [x] SDK compile + 9 unit tests + sample APK assembly (Gradle 8.13 / AGP 8.13.0 / Kotlin 2.2.10).
 - [x] Static dashboard build + route crawl in both languages (local and live).
 - [x] Documentation page on the live deployment renders `AI_IMPLEMENTATION.md` from `GET /api/v1/docs/ai-implementation`; `/api/v1/openapi.yaml` returns 200.
-- [ ] On-device SDK session against production (requires installing the sample APK with a real public key on an emulator/device; not executed in this environment — recommended as the final owner check).
+- [x] **On-device SDK session against production (executed)** — see section 6 below.
+- [x] Sample app registered in production as `ARION Sample` (`com.amiraligrr.arion.sample`, catalog-hidden) with a hidden `wheel_spin` schema and an internal `home_native` campaign, exercised on an Android 15 (API 35) emulator.
 
-## 6. Performance notes
+## 6. On-device verification (executed)
+
+The sample APK was rebuilt with the public client key of the production `ARION Sample` application (key passed via Gradle property at build time, never committed) and installed on an Android 15 emulator (`adb` device `127.0.0.1:6555`).
+
+| Check | Observed result |
+| --- | --- |
+| SDK initialization & handshake | `POST /sdk/connect` → 200; dashboard shows **Connected**, SDK `1.0.0`, app `v1.0.0`; **7/7 modules verified** (`analytics, records, our_apps, ads, remote_config, branding, error_reports`), pending 0. |
+| App UI | `ARION Sample App` launched; `initialized=true`, installation UUID `47d89aea-…`, session id present, branding **FULL**, **COMPACT** and **LOGO** components rendered with the exact mandatory attribution. |
+| Automatic session events | `session_start`, `app_open` on launch; `session_end`, `app_close` on backgrounding (2 sessions / 10 events total after two launches). |
+| Custom events | Tapping “Track screen_view (home)” and “Track custom event” produced `screen_view` and `button_click` events with properties in the dashboard Events log. |
+| Identify | `user-12345` linked; Users & Sessions shows the installation with 2 sessions, 10 events, active days 1. |
+| Dynamic record | `ARION.record("wheel_spin", …)` → `POST /sdk/records` 201; record displayed in Record Explorer, automatically linked to `user-12345`, with `reward_value=12.5`, `is_bonus=true`. |
+| Error report | `ARION.reportError(...)` → `POST /sdk/errors` 201; `Sample handled exception` appeared in Error Reports (then marked resolved). |
+| Remote Config | After handshake `GET /sdk/config` returned config; subsequent refresh returned **304 Not Modified** (ETag); cached values readable offline; config refresh/cached read buttons worked. |
+| Our Apps | “Load Our Apps catalog” → `GET /sdk/our-apps` 200; cached catalog available offline. |
+| Internal Ads | “Load internal ad (home_native)” → `GET /sdk/ads` 200; dialog rendered title/description; impression and click recorded; campaign stats show **impressions 1, clicks 1, CTR 100%**. |
+| Tapsell separation | No Tapsell code involved; only the `arion`-routed `home_native` placement was requested. |
+
+After verification the error report was marked resolved; the `ARION Sample` application (with its real SDK data) remains registered so the production dashboard shows live, genuine data on first login.
+
+## 7. Performance notes
 
 - Backend analytics queries use composite date indexes, pagination and capped exports; event ingestion batches inside transactions; DB access uses prepared statements.
 - Dashboard uses static export + lightweight client bundle; charts render client-side from API JSON; no server-side rendering runtime required on shared hosting.
