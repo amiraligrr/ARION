@@ -99,7 +99,7 @@ final class IngestService
                     'success',
                     'SDK connected',
                     "{$app['name']} initialized ARION SDK v{$v['sdk_version']}.",
-                    '/apps/' . $app['app_id'],
+                    '/owner/apps/detail/?id=' . $app['app_id'],
                     'on_sdk_connect'
                 );
             }
@@ -109,6 +109,8 @@ final class IngestService
         $flags = AppService::moduleFlags((int) $app['id']);
         $config = RemoteConfigService::clientPayload((int) $app['id']);
         $minSdk = $config['config']->min_sdk_version ?? '1.0.0';
+        $client = OAuthService::ensureClientForApp($app);
+        $identityLoginEnabled = ($config['config']->identity_login_enabled ?? true) !== false;
         return [
             'app' => [
                 'app_id' => $app['app_id'],
@@ -117,6 +119,13 @@ final class IngestService
                 'current_version' => $app['current_version'],
             ],
             'modules' => $flags,
+            'oauth' => [
+                'enabled' => $client['status'] === 'active' && $identityLoginEnabled,
+                'client_id' => $client['client_id'],
+                'redirect_uris' => $client['redirect_uris'],
+                'allowed_scopes' => $client['allowed_scopes'],
+                'issuer' => OAuthService::issuer(),
+            ],
             'config_version' => $config['version'],
             'refresh_interval_seconds' => (int) ($config['config']->refresh_interval_seconds ?? 900),
             'sdk' => [
@@ -302,8 +311,9 @@ final class IngestService
             $fresh[] = $event;
         }
 
+        $acceptedEvents = [];
         if ($fresh !== []) {
-            $accepted = Database::transaction(function () use ($app, $installationId, $fresh, $appVersion, $sdkVersion, $platform, &$duplicates, &$rejected, &$rejectedCount, &$minOccurred): int {
+            $accepted = Database::transaction(function () use ($app, $installationId, $fresh, $appVersion, $sdkVersion, $platform, &$duplicates, &$rejected, &$rejectedCount, &$minOccurred, &$acceptedEvents): int {
                 // Prepare sessions.
                 $sessionEvents = [];
                 foreach ($fresh as $event) {
@@ -365,6 +375,11 @@ final class IngestService
                         throw $e;
                     }
                     $acceptedCount++;
+                    $acceptedEvents[] = [
+                        'event_uid' => $event['id'],
+                        'name' => $event['name'],
+                        'properties' => $event['properties'] !== null ? (json_decode((string) $event['properties'], true) ?: []) : [],
+                    ];
                     $minOccurred = $minOccurred === null ? $event['occurred_at'] : min($minOccurred, $event['occurred_at']);
                     if ($sid !== null) {
                         $sessionIncrements[$sid] = ($sessionIncrements[$sid] ?? 0) + 1;
@@ -401,6 +416,14 @@ final class IngestService
         }
         if ($appVersion !== null) {
             self::syncVersion((int) $app['id'], $appVersion, $sdkVersion);
+        }
+        // Evaluate server-side achievements & point rules for authenticated ARION users (never blocks ingestion on failure).
+        if ($acceptedEvents !== [] && !empty($installation['arion_user_id'])) {
+            try {
+                GamificationService::processEvents($app, (int) $installation['arion_user_id'], $acceptedEvents);
+            } catch (\Throwable $e) {
+                error_log('[arion] gamification evaluation failed: ' . $e->getMessage());
+            }
         }
 
         return [
@@ -489,7 +512,7 @@ final class IngestService
             ]
         );
         // Throttle error notifications: at most one per application every 10 minutes.
-        $link = '/apps/' . $app['app_id'];
+        $link = '/owner/apps/detail/?id=' . $app['app_id'];
         $recent = Database::fetch(
             "SELECT id FROM notifications WHERE type = 'sdk_error' AND link = ? AND created_at > (UTC_TIMESTAMP() - INTERVAL 10 MINUTE) LIMIT 1",
             [$link]

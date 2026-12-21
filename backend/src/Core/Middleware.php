@@ -7,6 +7,8 @@ namespace Arion\Core;
 use Arion\Services\AuthService;
 use Arion\Services\Crypto;
 use Arion\Services\AppService;
+use Arion\Services\IdentityService;
+use Arion\Services\OAuthService;
 
 final class Middleware
 {
@@ -75,6 +77,65 @@ final class Middleware
             }
             $req->rateLimit = $rl;
             return $next($req);
+        };
+    }
+
+    /** ARION end-user session cookie (`arion_user_session`) with CSRF on writes. */
+    public static function user(): callable
+    {
+        return function (Request $req, callable $next): Response {
+            $auth = \Arion\Services\IdentityService::authenticateSession($req->cookie(IdentityService::USER_COOKIE));
+            if ($auth === null) {
+                throw ApiException::unauthorized('ARION account authentication required.', 'unauthenticated');
+            }
+            if (!in_array($auth['user']['status'], ['active'], true)) {
+                throw ApiException::forbidden('This ARION account is not active.', 'account_inactive');
+            }
+            $req->user = $auth['user'];
+            $req->userSession = $auth['session'];
+            if ($req->isWrite()) {
+                $csrf = $req->header('x-csrf-token');
+                if (!is_string($csrf) || $csrf === '' || !hash_equals((string) $auth['session']['csrf_token'], $csrf)) {
+                    throw ApiException::forbidden('Invalid or missing CSRF token.', 'csrf_invalid');
+                }
+            }
+            $limit = (int) Settings::get('api.admin_rate_limit_per_minute', 600);
+            $rl = RateLimiter::hit('user:' . $req->user['id'] . ':' . $req->ipHash(), $limit, 60);
+            if (!$rl['allowed']) {
+                throw ApiException::tooManyRequests($rl['retry_after']);
+            }
+            $req->rateLimit = $rl;
+            return $next($req);
+        };
+    }
+
+    /**
+     * Dual ARION user authentication: OAuth bearer access token OR user session cookie.
+     * Bearer tokens are app-scoped and skip CSRF (no ambient browser credentials).
+     */
+    public static function userOrBearer(): callable
+    {
+        return function (Request $req, callable $next): Response {
+            $bearer = $req->bearerToken();
+            if ($bearer !== null) {
+                $ctx = \Arion\Services\OAuthService::authenticateAccessToken($bearer);
+                if ($ctx === null) {
+                    throw new ApiException(401, 'invalid_token', 'The access token is invalid, expired or revoked.');
+                }
+                if ($ctx['user']['status'] !== 'active') {
+                    throw ApiException::forbidden('This ARION account is not active.', 'account_inactive');
+                }
+                $req->user = $ctx['user'];
+                $req->oauth = $ctx;
+                $req->oauthClient = $ctx['client'];
+                $rl = RateLimiter::hit('oauth:' . $ctx['token']['id'] . ':' . $req->ipHash(), 300, 60);
+                if (!$rl['allowed']) {
+                    throw ApiException::tooManyRequests($rl['retry_after']);
+                }
+                $req->rateLimit = $rl;
+                return $next($req);
+            }
+            return self::user()($req, $next);
         };
     }
 }

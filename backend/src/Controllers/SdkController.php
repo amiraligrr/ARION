@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace Arion\Controllers;
 
 use Arion\Core\ApiException;
+use Arion\Core\Database;
 use Arion\Core\Request;
 use Arion\Core\Response;
+use Arion\Core\Validator;
 use Arion\Http\Controller;
 use Arion\Services\AdService;
 use Arion\Services\AppService;
+use Arion\Services\AuditService;
 use Arion\Services\CatalogService;
+use Arion\Services\IdentityService;
 use Arion\Services\IngestService;
+use Arion\Services\OAuthService;
 use Arion\Services\RecordService;
 use Arion\Services\RemoteConfigService;
 use Arion\Services\SchemaService;
@@ -138,5 +143,75 @@ final class SdkController extends Controller
         }
         $result = IngestService::ingestError($app, $req->body());
         return Response::data($result, null, 201);
+    }
+
+    /** Link the current SDK installation to an ARION account using an OAuth access token issued for this application. */
+    public function identityLink(Request $req, array $params): Response
+    {
+        $app = $this->app($req);
+        $ctx = $this->requireOAuthTokenForApp($req, $app);
+        $v = Validator::validate($req->body(), ['installation_id' => 'required|string|min:6|max:80']);
+        if (!preg_match('/^[A-Za-z0-9._:-]{6,80}$/', $v['installation_id'])) {
+            throw ApiException::validation(['installation_id' => ['installation_id has an invalid format.']]);
+        }
+        $installation = RecordService::resolveInstallation($app, $v['installation_id']);
+        $installationId = (int) $installation['id'];
+        $user = $ctx['user'];
+        $userId = (int) $user['id'];
+        $scopes = $ctx['token']['scopes'];
+        Database::transaction(function () use ($app, $installationId, $ctx, $user, $userId, $scopes, $v, $req): void {
+            Database::execute('UPDATE installations SET arion_user_id = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?', [$userId, $installationId]);
+            $conn = Database::fetch('SELECT id FROM user_app_connections WHERE user_id = ? AND application_id = ?', [$userId, $app['id']]);
+            if ($conn) {
+                Database::execute(
+                    'UPDATE user_app_connections SET client_db_id = ?, installation_id = ?, scopes = ?, status = "connected", disconnected_at = NULL, last_connected_at = UTC_TIMESTAMP() WHERE id = ?',
+                    [$ctx['client']['id'], $installationId, json_encode(array_values($scopes)), $conn['id']]
+                );
+            } else {
+                Database::execute(
+                    'INSERT INTO user_app_connections (user_id, application_id, client_db_id, installation_id, scopes, first_connected_at, last_connected_at, status)
+                     VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), "connected")',
+                    [$userId, $app['id'], $ctx['client']['id'], $installationId, json_encode(array_values($scopes))]
+                );
+            }
+            AuditService::log('user', (string) $userId, 'sdk.identity_linked', 'application', $app['app_id'], ['installation_id' => $v['installation_id']], $req->ipHash());
+        });
+        return Response::data([
+            'linked' => true,
+            'claims' => OAuthService::claimsFor($user, $scopes, $ctx['client']['client_id']),
+            'user' => IdentityService::serialize($user, true),
+        ]);
+    }
+
+    /** Unlink the installation on SDK logout (consent/connection remains until disconnected in the portal). */
+    public function identityUnlink(Request $req, array $params): Response
+    {
+        $app = $this->app($req);
+        $ctx = $this->requireOAuthTokenForApp($req, $app);
+        $v = Validator::validate($req->body(), ['installation_id' => 'required|string|min:6|max:80']);
+        $installation = Database::fetch('SELECT id FROM installations WHERE application_id = ? AND installation_uid = ?', [$app['id'], $v['installation_id']]);
+        if ($installation) {
+            $installationId = (int) $installation['id'];
+            Database::execute('UPDATE installations SET arion_user_id = NULL, updated_at = UTC_TIMESTAMP() WHERE id = ? AND arion_user_id = ?', [$installationId, $ctx['user']['id']]);
+            Database::execute('UPDATE user_app_connections SET installation_id = NULL WHERE user_id = ? AND application_id = ? AND installation_id = ?', [$ctx['user']['id'], $app['id'], $installationId]);
+        }
+        AuditService::log('user', (string) $ctx['user']['id'], 'sdk.identity_unlinked', 'application', $app['app_id'], ['installation_id' => $v['installation_id']], $req->ipHash());
+        return Response::data(['unlinked' => true]);
+    }
+
+    private function requireOAuthTokenForApp(Request $req, array $app): array
+    {
+        $token = $req->bearerToken();
+        if ($token === null) {
+            throw new ApiException(401, 'invalid_token', 'Bearer access token is required.');
+        }
+        $ctx = OAuthService::authenticateAccessToken($token);
+        if ($ctx === null) {
+            throw new ApiException(401, 'invalid_token', 'The access token is invalid, expired or revoked.');
+        }
+        if ((int) $ctx['client']['application_id'] !== (int) $app['id']) {
+            throw ApiException::forbidden('The access token was issued for a different application.', 'token_audience_mismatch');
+        }
+        return $ctx;
     }
 }

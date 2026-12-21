@@ -66,6 +66,14 @@ final class Response
         return $response;
     }
 
+    public static function redirect(string $location, int $status = 302, array $headers = []): self
+    {
+        $response = new self();
+        $response->status = $status;
+        $response->headers = array_merge(['Location' => $location, 'Cache-Control' => 'no-store'], $headers);
+        return $response;
+    }
+
     public static function text(string $text, int $status = 200, string $contentType = 'text/plain; charset=utf-8'): self
     {
         $response = new self();

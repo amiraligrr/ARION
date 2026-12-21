@@ -121,6 +121,10 @@ object ARION {
     @JvmStatic
     val ads: ArionAds = ArionAds(runtime)
 
+    /** Login with ARION (OAuth 2.0 Authorization Code + PKCE) entry point. */
+    @JvmStatic
+    val identity: ARIONIdentity get() = ARIONIdentity
+
     /**
      * Initialize ARION once from `Application.onCreate()`. Never throws and never blocks the main thread.
      * @param apiKey the application's public client API key (`arion_pk_…`). Never pass admin credentials.

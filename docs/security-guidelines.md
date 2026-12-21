@@ -70,3 +70,9 @@ ARION is a private single-owner platform. Security boundaries are enforced serve
 2. **Owner credentials suspected compromised:** change password from Security & Logs (revokes all other sessions), review active sessions and revoke any unknown ones, inspect audit/API logs.
 3. **Malicious data/spam from a client:** disable the application (`status=disabled` blocks all SDK requests), inspect events/records/users, purge the affected scopes, rotate key.
 4. **Server secret leaked:** rotate `ARION_APP_KEY` (then regenerate all app keys), DB password, cron key, owner password; redeploy `.env`.
+
+
+## Identity & ecosystem upgrade (v1.0)
+
+- Follow [`SECURITY.md`](SECURITY.md) for the three authentication domains, OAuth/OIDC hardening (PKCE S256 only, exact redirect/scope/audience validation, RS256 JWKS, pairwise subjects, rotating refresh tokens with reuse detection, revocable consent), OTP/MeliPayamak rules (production `503 sms_not_configured`, never simulated SMS), gamification server-side evaluation, private support attachments, account deletion lifecycle and deployment hardening.
+- New frontend surfaces (`/`, `/account/*`, `/portal/*`, `/owner/*`) keep owner and user credentials strictly separate; never reuse the owner CSRF token for `/account/*`, `/me/*` or `/oauth/consent`.

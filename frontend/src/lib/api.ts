@@ -25,13 +25,30 @@ export class ApiError extends Error {
 }
 
 let csrfToken: string | null = null;
+let userCsrfToken: string | null = null;
 
+/** Owner console CSRF token (separate auth domain: `arion_session`). */
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 }
 
 export function getCsrfToken(): string | null {
   return csrfToken;
+}
+
+/** ARION end-user CSRF token (separate auth domain: `arion_user_session`). */
+export function setUserCsrfToken(token: string | null): void {
+  userCsrfToken = token;
+}
+
+export function getUserCsrfToken(): string | null {
+  return userCsrfToken;
+}
+
+/** Selected endpoints belong to the ARION end-user domain and must never reuse the owner CSRF token. */
+export function isUserScopedPath(path: string): boolean {
+  const p = path.split("?")[0];
+  return p === "/account" || p.startsWith("/account/") || p === "/me" || p.startsWith("/me/") || p === "/oauth/consent";
 }
 
 type QueryValue = string | number | boolean | undefined | null;
@@ -70,8 +87,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-  if (method !== "GET" && method !== "HEAD" && csrfToken) {
-    headers["X-CSRF-Token"] = csrfToken;
+  const scopedToken = isUserScopedPath(path) ? userCsrfToken : csrfToken;
+  if (method !== "GET" && method !== "HEAD" && scopedToken) {
+    headers["X-CSRF-Token"] = scopedToken;
   }
   let response: Response;
   try {
@@ -112,9 +130,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       errObj?.details ?? {},
       requestId,
     );
-    if (response.status === 401 && !options.skipAuthEvent && !path.startsWith("/auth/login") && !path.startsWith("/auth/me")) {
+    const ownerPath = !path.startsWith("/auth/login") && !path.startsWith("/auth/me") && !isUserScopedPath(path) && !path.startsWith("/oauth/");
+    if (response.status === 401 && !options.skipAuthEvent && ownerPath) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("arion:unauthorized"));
+      }
+    }
+    if (response.status === 401 && !options.skipAuthEvent && isUserScopedPath(path) && !path.startsWith("/account/login")) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("arion:user-unauthorized"));
       }
     }
     throw error;

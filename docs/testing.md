@@ -1,8 +1,24 @@
-# Testing
+# Testing & Verification
 
 Only tests that were actually executed are listed as passing here. Re-run commands after changes.
 
-## 1. Backend API end-to-end suite
+## Current upgrade verification summary (executed in this workspace)
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Platform API smoke/security | `python3 tests/smoke_api.py http://localhost:4310/api/v1 <owner> <password> --cleanup` | **106 checks passed, 0 failed** (local PHP 8.3.38 / MariaDB 10.11) |
+| Identity / OAuth / gamification / support e2e | `python3 tests/identity_oauth_test.py http://localhost:4310/api/v1` (local `ARION_ENV=development`, `ARION_SMS_PROVIDER=log`) | **125 checks passed, 0 failed** |
+| Route ↔ OpenAPI sync | `python3 tests/verify_openapi.py` | **163 implemented routes ↔ 163 documented operations**, all **29** docs catalog files present, in sync |
+| Frontend typecheck | `cd frontend && npx tsc --noEmit` | passed (no errors) |
+| Frontend static export | `cd frontend && npm run build:static` | **37 static HTML pages generated** (landing, account 4, portal 9, owner 18 incl. detail/new, login, 404) |
+| Browser UI crawl (Playwright Chromium 1440×900 + 390×844) | shared `challenge` flow script covering landing EN/FA, registration via OTP, all 9 portal pages, ticket create/reply, privacy switches, OAuth consent screen, all 18 owner routes | **44 checks passed, 0 failed**; zero uncaught page errors (only expected pre-login `/auth/me` 401 fetches on public pages) |
+| Android SDK unit tests | `cd android-sdk && ANDROID_HOME=... ./gradlew :arion-sdk:testDebugUnitTest` | **13 tests, 0 failures, 0 errors** |
+| Android SDK + sample build | `./gradlew :arion-sdk:assembleDebug :sample-app:assembleDebug` | BUILD SUCCESSFUL (AAR + sample APK) |
+| Docs | All 4 new guides written; `AI_IMPLEMENTATION.md`, authentication/users/security/error codes/deployment/testing/README updated | files exist, OpenAPI check passes |
+| Production deploy | Backup `id=2` (28,876 bytes gzip) downloaded to `/tmp/opencode/arion_backup_pre_upgrade.gz`; `scripts/deploy_shared.py` uploaded backend/docs/static site, ran migrations 007+008, preserved keys | setup response ok (`backup_writable/upload_writable/support_writable=true`), cron 200 |
+| Production verification | Post-deploy API+Playwright checks | **106/106 production smoke checks passed**; discovery/JWKS 200; owner login 200; overview apps=1, identity accounts=0, oauth_clients=1; docs 29 incl. new 4; `503 sms_not_configured` for OTP; `.env`/support/logs 403; live owner routes (identities/sso/consents/gamification/support/docs/apps) render; legacy `/apps/` redirects to `/owner/apps/` (then owner login when signed out); no uncaught page errors |
+
+## 1. Platform API smoke/security suite
 
 File: `tests/smoke_api.py` (Python standard library only).
 
@@ -15,102 +31,103 @@ python3 tests/smoke_api.py http://localhost:4310/api/v1 --cleanup
 
 Credentials are read from arguments or `ARION_TEST_*` environment variables — never hardcoded in the repository. `--cleanup` deletes the test apps/campaign created during the run.
 
-Coverage (100+ assertions):
+Coverage (106 assertions): owner auth/CSRF, overview, application registration/update/key rotation/status/modules/IaC, SDK connect/verification, events/batching/idempotency/sessions, identify, remote config/ETag/validation/history, schemas/records/validation/filters/export/stats/update, analytics metrics/focus/compare/versions, Our Apps, internal ads eligibility/caps/idempotency/CTR/placements, error reports, AI instructions (including branding), cross-app isolation, admin/client boundaries, platform ops/settings/health/logs/backups/cron/purge/delete.
 
-- **Auth & CSRF:** owner login, `/auth/me`, missing-CSRF rejection (`403 csrf_invalid`), wrong password (`401 invalid_credentials`).
-- **Overview:** stats + health + 7-day activity.
-- **Applications:** registration (App ID + `arion_pk_` key), duplicate package rejection, detail with 7 modules + default config, update, key reveal, module update, generated SVG icon, status enable/disable, role boundaries, delete with confirmation.
-- **SDK connect & verification:** connect payload, dashboard verification (connected + verified modules), disabled app rejection (`403 app_disabled`), old key rejection after regeneration (`401 invalid_api_key`).
-- **Events:** batch ingestion, per-item invalidation, custom events, idempotent duplicate resend, installation/session aggregates, session duration computation, events log filters.
-- **Identity:** identify linking and user detail (sessions, recent events, identity links, active days, totals).
-- **Remote Config:** default keys, ETag `304`, admin update + version increment, type validation, history, custom keys, SDK payload reflects updates.
-- **Schemas & Records:** schema creation with all field types, duplicate schema conflict, generated docs, SDK schema listing, accepted record, validation failures (range/enum/unknown fields), unknown schema `404`, admin list, indexed + JSON field filters, search, CSV/JSON export, stats, record update re-index, compatible schema update, added optional field, record delete (via cleanup).
-- **Analytics:** metrics accuracy (events, active users, sessions, app opens, durations, new installations), event breakdown, feature usage extraction, version distribution, app comparison, event focus filter, versions list.
-- **Our Apps:** catalog update, SDK catalog with `is_self`.
-- **Internal Ads:** campaign creation with placement caps, SDK eligibility, empty for unknown placement, idempotent impression, session cap enforcement, idempotent click, campaign stats/CTR, performance series, placements routing + Tapsell note, invalid caps rejection.
-- **Error reports:** reporting, idempotency, admin listing, resolve status.
-- **AI instructions:** public key/base URL/module names/mandatory branding wording/schema snippets present; markdown format.
-- **Cross-app isolation:** app B cannot use app A's schema (`404 schema_not_found`), separate config, separate catalog behavior, separate users; client key rejected on owner API (`401 unauthenticated`); unauthenticated owner request rejected.
-- **Platform ops:** settings read/update/validation, system health components, API logs, audit logs, manual backup creation + gzip download + delete, cron endpoint (with key) / invalid key rejection, app purge/delete with cleanup, settings restoration.
+**Recorded result (post-upgrade):** Local Docker stack: **106 checks passed, 0 failed**. Shared-host production (PHP 8.5.13 / MariaDB 10.3.39) after upgrade + migrations 007/008: **106 checks passed, 0 failed** (`--cleanup`; test app/campaign deleted, 404 after delete).
 
-**Recorded results (executed):**
+## 2. Identity, OAuth/OIDC, portal, gamification & support e2e
 
-- Local Docker stack (PHP 8.3.38, MariaDB 10.11): **106 checks passed, 0 failed**.
-- Shared-host production deployment (PHP 8.5.13, MariaDB 10.3.39) over HTTPS with `--cleanup`: **106 checks passed, 0 failed**; test apps and campaign deleted and settings restored afterwards.
+File: `tests/identity_oauth_test.py`.
 
-## 2. Route ↔ OpenAPI consistency
+```bash
+# Requirements: ARION_ENV=development and ARION_SMS_PROVIDER=log locally.
+# Production intentionally returns 503 sms_not_configured, so this suite is dev-only.
+ARION_TEST_USERNAME='<owner>' \
+ARION_TEST_PASSWORD='<owner password>' \
+python3 tests/identity_oauth_test.py http://localhost:4310/api/v1
+```
 
-File: `tests/verify_openapi.py`.
+Coverage (125 assertions):
+
+- owner login regression + overview identity/usage stats blocks;
+- app registration provisions OAuth client + default redirect URI; owner client scope/redirect update + invalid redirect rejection; client listing;
+- account lookup, invalid phone validation, OTP request (dev debug code), resend cooldown (`429 otp_cooldown`), wrong OTP attempts remaining, correct OTP single-use verification token, registration cookie/session/privacy, token single-use, duplicate username rejection, `account_exists` for existing phone;
+- missing-CSRF user write rejected (`403 csrf_invalid`), profile update + avatar upload/serving, privacy updates, password change revoking other sessions, OTP password reset flow;
+- logout + login with phone/password, wrong password rejection, session list/revoke, revoked session rejected;
+- OIDC discovery fields, JWKS RSA key, unauthenticated authorize → login redirect with return, unregistered redirect URI rejected without redirect, disallowed scope/missing PKCE/implicit flow redirect errors with state, logged-in authorize → consent redirect, consent-info app/scopes/user, deny returns `access_denied`, approve returns code + state;
+- PKCE wrong verifier rejected, valid authorization_code exchange returns `ar_at_`/`ar_rt_`/`id_token`, code single-use, RS256 signature verified against JWKS with `kid`, ID token claims (`iss/aud/nonce/sub/exp/preferred_username/name`), phone omitted without `phone` scope, userinfo scoped claims + absolute picture, missing token 401;
+- second app pairwise `sub` differs, phone returned only with explicit `phone` scope, silent SSO with existing consent issues new code;
+- SDK `/sdk/connect` advertises OAuth client; access token from app A rejected by app B client key (`token_audience_mismatch`); invalid bearer rejected; `/sdk/identity/link` links installation and returns claims/user;
+- owner creates achievements (app-scoped & global property rule) and point rule (daily limit); SDK events award rule points (daily limit enforced 4th open not awarded), duplicate event resend awards nothing; both achievements unlock once with timestamps/app attribution; points balance 95, ledger sources; portal session reads same points; owner ledger filter + manual adjustment (+10 → 105); achievements list `unlocked_count`; update achievement;
+- global leaderboard includes opted-in user only, no phone numbers; weekly per-app leaderboard; owner snapshots created (3 periods); owner leaderboard; opt-out removes user immediately; re-opt-in;
+- portal connected apps (permissions/usage) + overview aggregation + activity endpoint (daily/per-app/sessions/events/availability flag); owner identity overview + active users; analytics authenticated vs anonymous split;
+- support: OAuth-bearer ticket creation with app inferred + PNG attachment, user attachment download via bearer, cross-user ticket access 404, portal reply reopens, owner inbox sees ticket + status counts, owner reply sets answered, priority update, owner attachment download, close rejects new user reply (`409 ticket_closed`), unsupported attachment type rejected (422);
+- refresh token rotation returns new pair; reusing old refresh token detected and rejects, and revokes the whole family incl. new access token; access token revocation invalidates userinfo; unknown token revoke 200; silent SSO new code → refresh; revoking refresh invalidates linked access; SDK unlink; disconnect revokes access immediately + removes connected app + forces consent again + rejects refresh;
+- owner account search/detail (no password_hash exposure), consents list + owner revoke invalidates tokens, suspend blocks login, activate, owner revoke sessions, owner revoke tokens, signing key rotation (old retired in JWKS, new active), auth events audit log, status filter;
+- OIDC logout with registered post-logout redirect + clears session; deletion request with grace days + sign-out; owner delete requires exact typed username; permanent delete removes account (404 afterwards).
+
+**Recorded result:** Local Docker stack: **125 checks passed, 0 failed**.
+
+## 3. Route ↔ OpenAPI consistency
 
 ```bash
 python3 tests/verify_openapi.py
 ```
 
-- Loads `backend/routes/api.php` via PHP inside the backend container (`php bin/console routes`) or parses the route table, and compares every `METHOD /path` with `docs/openapi.yaml` paths under `servers[0].url`.
-- Fails with a non-zero exit code if any implemented route is undocumented or any documented operation lacks a route.
-- **Recorded result:** 89 implemented routes, 89 documented operations, **in sync**; all 25 catalog documentation files present; OpenAPI YAML parsed successfully (PyYAML).
+- Loads `backend/routes/api.php`, compares every `METHOD /path` with `docs/openapi.yaml` operations under `/api/v1`; also checks every `DocsService` catalog file exists.
+- **Recorded result:** 163 implemented routes, 163 documented operations, **in sync**; all 29 catalog documentation files present.
 
-## 3. Frontend checks
+## 4. Frontend checks
 
 ```bash
 cd frontend
-npm run typecheck          # tsc --noEmit (strict TypeScript)
-npm run build:static       # ARION_STATIC_EXPORT=true next build (static export, 19 routes)
+npx tsc --noEmit
+npm run build:static
 ```
 
-- Static export produces `out/` with `/`, `/login/`, `/apps/`, `/apps/new/`, `/apps/detail/`, `/analytics/`, `/users/`, `/dynamic-data/`, `/ads/`, `/our-apps/`, `/remote-config/`, `/api-sdk/`, `/security/`, `/docs/`, `/settings/`, `/system/` and `404.html`.
-- Browser smoke (Playwright + Chromium) run twice: once against the local static export gateway with seeded test data in Persian (RTL) and English (LTR), and once against the live HTTPS deployment (login, crawl of all 13+ routes, docs page rendering). Only expected pre-login `GET /auth/me` 401 appeared; no runtime errors, no failed API calls after login.
-- Translation completeness check: every literal `t("…")` key used in `src/` exists in both `en` and `fa` dictionaries (866 literal keys at verification time; plus dynamic keys for categories/config variants/statuses).
+- Static export generated 37 HTML pages (including `/`, `/login/`, `/account/{register,login,forgot-password,consent}/`, 9 `/portal/*` routes, 18 `/owner/*` routes, 404).
+- Playwright Chromium crawl (local static gateway `http://localhost:4300` proxying API):
+  - landing renders EN + FA RTL, hero, exact branding and catalog section;
+  - user registration via UI: phone lookup → OTP (dev code shown) → verify → profile + leaderboard opt-in → creates account, lands on portal overview, cookie/session works;
+  - all 9 portal pages render, mobile bottom nav has 9 destinations, portal overview greeting shows real name, mobile bottom nav positioned within viewport;
+  - support ticket created via UI, detail opens with `?ticket=ID`, reply appears, ticket closed/user cleaned up afterwards;
+  - privacy switches rendered, profile form renders;
+  - owner login redirects to `/owner/`; all 18 owner routes render (existing 13 moved pages + identities, sso, consents, gamification, support) with no 404 text and no uncaught page errors;
+  - OAuth consent page reached via `/api/v1/oauth/authorize` with PKCE test app shows app name, scopes (`openid`, `profile`) and Allow/Deny buttons; test app cleaned up via delete API;
+  - screenshots saved in `/tmp/opencode/` (landing EN, mobile landing, portal overview, portal mobile, consent, owner identities, owner gamification).
+- **Recorded result:** 44 browser checks passed, 0 failed. Console contained only expected pre-login 401 resource responses (`/auth/me` on public pages, `/account/me` on login page); no uncaught exceptions.
+- Note: existing i18n dictionary completeness remains valid; new public/account/portal pages use inline EN/FA copy.
 
-## 4. Android SDK checks
+## 5. Android SDK checks
 
 ```bash
 cd android-sdk
-./gradlew :arion-sdk:testDebugUnitTest :arion-sdk:assembleDebug :sample-app:assembleDebug
+ANDROID_HOME=<android-sdk> ./gradlew :arion-sdk:testDebugUnitTest :arion-sdk:assembleDebug :sample-app:assembleDebug
 ```
 
 **Recorded results:**
 
-- `:arion-sdk:testDebugUnitTest` — 9 tests, 0 failures, 0 errors: event/placement name validation, property conversion + 8 KB limit, exponential backoff cap, config dot-path resolution, catalog payload parsing + relative URL resolution, exact mandatory branding wording, error envelope parsing, ISO UTC timestamps.
-- `:arion-sdk:assembleDebug` — produces `arion-sdk-debug.aar` (with resources: `attrs.xml`, strings, vector mark, logo PNG).
-- `:sample-app:assembleDebug` — produces `sample-app-debug.apk` integrating every module and branding variants.
+- `:arion-sdk:testDebugUnitTest` — **13 tests, 0 failures, 0 errors**:
+  - previous 9 coverage (event/placement validation, property conversion + 8 KB limit, exponential backoff cap, config dot-path resolution, catalog payload parsing + relative URL resolution, exact mandatory branding wording, error envelope parsing, ISO UTC timestamps);
+  - new 4: PKCE RFC 7636 test vector (`dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` → `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`), pure-Kotlin base64url without padding, verifier/state/nonce shape; authorization URL builder (parameters/encoding/PKCE S256) + redirect parser (valid code/state, exact scheme rejection, error=access_denied); OAuth config JSON round-trip from `/sdk/connect`; identity model parsing (`ArionUser` userinfo/merge, `ArionAchievement` progress, `ArionPointsSummary`, `ArionSupportTicket`).
+- `:arion-sdk:assembleDebug` — `arion-sdk-debug.aar` built.
+- `:sample-app:assembleDebug` — `sample-app-debug.apk` built with manifest `launchMode=singleTask`, redirect intent-filter `arion-com.amiraligrr.arion.sample://oauth/callback`, and UI buttons for Login with ARION, current user, achievements, points, sample ticket, logout; `onCreate`/`onNewIntent` forward intents to `ARIONIdentity.handleRedirect`.
 - Toolchain: Gradle 8.13, AGP 8.13.0, Kotlin 2.2.10, JDK 17, compileSdk/targetSdk 36, minSdk 24.
 
-## 5. Manual / integration verification checklist
+## 6. Manual / integration verification checklist
 
-- [x] Owner login in the browser on the live deployment (Playwright, HTTPS, Persian RTL UI).
-- [x] API health endpoint operational; database connected (PHP 8.5.13 / MariaDB 10.3.39).
-- [x] `backend/.env` is not publicly readable (HTTP 403).
-- [x] Generated AI instructions contain only the public client key and mandatory branding.
-- [x] Live API smoke test with cleanup: 106 checks passed, 0 failed.
-- [x] SDK compile + 9 unit tests + sample APK assembly (Gradle 8.13 / AGP 8.13.0 / Kotlin 2.2.10).
-- [x] Static dashboard build + route crawl in both languages (local and live).
-- [x] Documentation page on the live deployment renders `AI_IMPLEMENTATION.md` from `GET /api/v1/docs/ai-implementation`; `/api/v1/openapi.yaml` returns 200.
-- [x] **On-device SDK session against production (executed)** — see section 6 below.
-- [x] Sample app registered in production as `ARION Sample` (`com.amiraligrr.arion.sample`, catalog-hidden) with a hidden `wheel_spin` schema and an internal `home_native` campaign, exercised on an Android 15 (API 35) emulator.
+Pre-upgrade items (already executed and preserved): owner login, API health, backend `.env` 403, AI instructions public-key-only, SDK unit tests + sample APK, static dashboard crawl, docs rendering, on-device emulator run against production (sample app 7/7 modules, events/sessions/identify, dynamic record, error report, remote config 304, catalog, internal ad impression/click, branding variants).
 
-## 6. On-device verification (executed)
+Upgrade items:
 
-The sample APK was rebuilt with the public client key of the production `ARION Sample` application (key passed via Gradle property at build time, never committed) and installed on an Android 15 emulator (`adb` device `127.0.0.1:6555`).
+- [x] Local identity e2e suite 125/125 with dev log SMS provider.
+- [x] Local platform smoke suite 106/106 after upgrade (existing 89 routes preserved).
+- [x] OpenAPI sync check 163/163 + all docs catalog files present.
+- [x] Frontend typecheck + static export + 44-check Playwright crawl (EN/FA, desktop/mobile, account/portal/consent/owner).
+- [x] Android SDK 13/13 unit tests + AAR + sample APK with ARIONIdentity.
+- [ ] Production MeliPayamak SMS delivery — blocked on owner-supplied credentials; production OTP expected to return `503 sms_not_configured` until configured (no simulated SMS).
+- [ ] Production shared-host cron — needs one-time hosting panel setup for `/api/v1/cron/run?key=…`.
 
-| Check | Observed result |
-| --- | --- |
-| SDK initialization & handshake | `POST /sdk/connect` → 200; dashboard shows **Connected**, SDK `1.0.0`, app `v1.0.0`; **7/7 modules verified** (`analytics, records, our_apps, ads, remote_config, branding, error_reports`), pending 0. |
-| App UI | `ARION Sample App` launched; `initialized=true`, installation UUID `47d89aea-…`, session id present, branding **FULL**, **COMPACT** and **LOGO** components rendered with the exact mandatory attribution. |
-| Automatic session events | `session_start`, `app_open` on launch; `session_end`, `app_close` on backgrounding (2 sessions / 10 events total after two launches). |
-| Custom events | Tapping “Track screen_view (home)” and “Track custom event” produced `screen_view` and `button_click` events with properties in the dashboard Events log. |
-| Identify | `user-12345` linked; Users & Sessions shows the installation with 2 sessions, 10 events, active days 1. |
-| Dynamic record | `ARION.record("wheel_spin", …)` → `POST /sdk/records` 201; record displayed in Record Explorer, automatically linked to `user-12345`, with `reward_value=12.5`, `is_bonus=true`. |
-| Error report | `ARION.reportError(...)` → `POST /sdk/errors` 201; `Sample handled exception` appeared in Error Reports (then marked resolved). |
-| Remote Config | After handshake `GET /sdk/config` returned config; subsequent refresh returned **304 Not Modified** (ETag); cached values readable offline; config refresh/cached read buttons worked. |
-| Our Apps | “Load Our Apps catalog” → `GET /sdk/our-apps` 200; cached catalog available offline. |
-| Internal Ads | “Load internal ad (home_native)” → `GET /sdk/ads` 200; dialog rendered title/description; impression and click recorded; campaign stats show **impressions 1, clicks 1, CTR 100%**. |
-| Tapsell separation | No Tapsell code involved; only the `arion`-routed `home_native` placement was requested. |
+## 7. On-device verification (pre-upgrade baseline, executed earlier)
 
-After verification the error report was marked resolved; the `ARION Sample` application (with its real SDK data) remains registered so the production dashboard shows live, genuine data on first login.
-
-## 7. Performance notes
-
-- Backend analytics queries use composite date indexes, pagination and capped exports; event ingestion batches inside transactions; DB access uses prepared statements.
-- Dashboard uses static export + lightweight client bundle; charts render client-side from API JSON; no server-side rendering runtime required on shared hosting.
-- Rate limiter uses primary-key upserts (no full table scans); retention/cron cleans rate limits, expired sessions and old logs.
+The 1.0.0 sample APK was built with the production `ARION Sample` public client key and installed on an Android 15 (API 35) emulator: `POST /sdk/connect` 200, 7/7 modules verified, `session_start`/`app_open`/`session_end`/`app_close`, custom events, identify `user-12345`, `wheel_spin` record 201, error report, remote config ETag 304, catalog, internal ad impression/click (CTR 100%), branding FULL/COMPACT/LOGO exact wording. After verification the error report was marked resolved; the `ARION Sample` app remains registered. The new `ARIONIdentity` login flow is covered by local OAuth e2e + SDK unit tests and is ready for on-device production verification after deploy (requires a real user OTP; production returns `503 sms_not_configured` until MeliPayamak credentials are supplied).

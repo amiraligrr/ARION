@@ -96,3 +96,19 @@ No Node/PHP-FPM daemon or queue is required at runtime: the dashboard is a stati
 | `ARION_UPLOAD_PATH`, `ARION_BACKUP_PATH`, `ARION_DOCS_PATH` | no | Filesystem paths; relative docs path resolves from backend root. |
 | `ARION_MAX_BODY_KB`, `ARION_TRUST_PROXY` | no | Global payload cap (default 2048), trust `X-Forwarded-For` when behind a trusted proxy. |
 | `ARION_ENV_FILE` | no | Override `.env` location (Docker uses `/var/www/html/.env`). |
+
+
+## Identity / ecosystem upgrade deployment notes
+
+- Run migrations `007_identity_oauth.sql` and `008_ecosystem.sql` (automatic via `backend/bin/console migrate` or the deploy script's one-time setup call). They are additive and safe for existing apps/data; back up the database first.
+- `.env` additions:
+  - `ARION_USER_SESSION_HOURS=720`
+  - `ARION_SUPPORT_PATH=<docroot>/backend/storage/support` (create directory writable by PHP; keep inside protected `backend/` so it is not web-accessible)
+  - `ARION_OAUTH_ACCESS_TTL=900`, `ARION_OAUTH_REFRESH_TTL_DAYS=30`
+  - `ARION_SMS_PROVIDER=melipayamak` plus real `MELIPAYAMAK_API_KEY` + `MELIPAYAMAK_FROM` (or `MELIPAYAMAK_USERNAME`/`MELIPAYAMAK_PASSWORD`). Until credentials are present, production OTP endpoints return `503 sms_not_configured`; never set `log` in production.
+- Root `.htaccess` must rewrite `/.well-known/openid-configuration` to `/api/v1/.well-known/openid-configuration` (handled by `scripts/deploy_shared.py` `ROOT_HTACCESS`) and redirect legacy owner dashboard paths to `/owner/*`.
+- Ensure `backend/storage/support` and `backend/storage/logs` are blocked by `backend/.htaccess` (deny all); verify `https://<domain>/backend/.env` and `/backend/storage/support/.gitkeep` return 403.
+- Frontend static export now includes `/` (public landing), `/account/*`, `/portal/*`, `/owner/*` and `/login/`. Old bookmarks under `/apps/`, `/analytics/`, etc. are redirected to `/owner/*` by root `.htaccess`.
+- Configure hosting cron (hourly) for `/api/v1/cron/run?key=<ARION_CRON_KEY>` to run retention (including expired OTP/OAuth/deletion purges), scheduled backups and leaderboard snapshots.
+- No new PHP extensions are required beyond existing requirements plus `openssl` (for RSA OIDC signing keys/JWKS; already used in typical PHP builds) and existing `fileinfo` (support attachment MIME validation). Ensure `openssl` extension is enabled (it was present on the shared host).
+- If `openssl` RSA key generation is unavailable, OIDC signing/JWKS will return errors; check PHP `openssl` extension before enabling Login with ARION.

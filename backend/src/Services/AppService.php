@@ -254,13 +254,14 @@ final class AppService
                 );
             }
             RemoteConfigService::seedDefaults($id);
+            OAuthService::ensureClientForApp(['id' => $id, 'app_id' => $appId, 'name' => $fields['name'], 'package_name' => $fields['package_name']]);
             AuditService::owner($ownerId, 'app.registered', 'application', $appId, ['name' => $fields['name'], 'package_name' => $fields['package_name']], $ipHash);
             NotificationService::create(
                 'app_registered',
                 'success',
                 'Application registered',
                 "{$fields['name']} ({$fields['package_name']}) is now provisioned with App ID {$appId}.",
-                '/apps/' . $appId,
+                '/owner/apps/detail/?id=' . $appId,
                 'on_new_app'
             );
             return $id;
@@ -319,7 +320,7 @@ final class AppService
             $status === 'active' ? 'success' : 'warning',
             $status === 'active' ? 'Application enabled' : 'Application disabled',
             "{$app['name']} was " . ($status === 'active' ? 'enabled' : 'disabled') . '.',
-            '/apps/' . $app['app_id'],
+            '/owner/apps/detail/?id=' . $app['app_id'],
             null
         );
         return self::serialize(self::requireRawById((int) $app['id']));
@@ -339,7 +340,7 @@ final class AppService
             'warning',
             'API key regenerated',
             "The public client key for {$app['name']} was regenerated. Previous keys no longer work.",
-            '/apps/' . $app['app_id'],
+            '/owner/apps/detail/?id=' . $app['app_id'],
             'on_key_rotated'
         );
         return [
@@ -673,8 +674,17 @@ SVG;
         ], $schemas);
 
         $config = RemoteConfigService::clientPayload($id);
+        $client = OAuthService::ensureClientForApp($app);
+        $oauthInfo = [
+            'enabled' => $client['status'] === 'active' && $app['status'] === 'active',
+            'client_id' => $client['client_id'],
+            'redirect_uris' => $client['redirect_uris'],
+            'allowed_scopes' => $client['allowed_scopes'],
+            'status' => $client['status'],
+        ];
 
         return self::serialize($app, [
+            'oauth' => $oauthInfo,
             'modules' => $modules,
             'verification' => $verification,
             'sdk_connections' => $connections,
@@ -749,7 +759,7 @@ SVG;
             AuditService::owner($ownerId, 'app.data_purged', 'application', $app['app_id'], ['scopes' => $scopes, 'deleted' => $counts], $ipHash);
             return $counts;
         });
-        NotificationService::create('data_purged', 'warning', 'Application data deleted', "Data was deleted for {$app['name']} (" . implode(', ', $scopes) . ').', '/apps/' . $app['app_id'], null);
+        NotificationService::create('data_purged', 'warning', 'Application data deleted', "Data was deleted for {$app['name']} (" . implode(', ', $scopes) . ').', '/owner/apps/detail/?id=' . $app['app_id'], null);
         return $counts;
     }
 
@@ -766,7 +776,7 @@ SVG;
             self::deleteStoredFile((string) $icon);
         }
         AuditService::owner($ownerId, 'app.deleted', 'application', $appId, ['name' => $name], $ipHash);
-        NotificationService::create('app_deleted', 'warning', 'Application deleted', "{$name} ({$appId}) and all of its data were deleted.", '/apps', null);
+        NotificationService::create('app_deleted', 'warning', 'Application deleted', "{$name} ({$appId}) and all of its data were deleted.", '/owner/apps/', null);
     }
 
     public static function escapeLike(string $value): string

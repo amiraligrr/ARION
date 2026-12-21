@@ -52,6 +52,23 @@ final class Settings
             'on_key_rotated' => true,
             'on_new_error' => true,
             'on_backup' => true,
+            'on_new_user' => true,
+            'on_new_ticket' => true,
+        ],
+        'identity' => [
+            'allow_registration' => true,
+            'otp_ttl_minutes' => 5,
+            'otp_resend_seconds' => 60,
+            'otp_max_per_hour' => 5,
+            'otp_max_attempts' => 5,
+            'user_session_hours' => 720,
+            'deletion_grace_days' => 14,
+            'password_min_length' => 8,
+        ],
+        'gamification' => [
+            'leaderboard_enabled' => true,
+            'require_opt_in' => true,
+            'snapshot_hour_utc' => 3,
         ],
     ];
 

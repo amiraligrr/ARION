@@ -227,6 +227,91 @@ try { riskyOperation() } catch (t: Throwable) {
 
 Reports are asynchronous and idempotent (`error_uid`). Never report secrets or personal data in the context map.
 
+### 4.8 Login with ARION (`ARIONIdentity`) — available for every connected app
+
+ARION provides a central user account (phone + OTP) and OAuth 2.0 Authorization Code + PKCE S256 login. Never build your own ARION phone/password form or embed an OAuth client secret. Login is enabled by the per-app Remote Config key `identity_login_enabled` (default true) and advertised through `/sdk/connect` (`oauth` block).
+
+1. Add the redirect intent filter to the Activity that should receive the browser redirect. Set `android:launchMode="singleTask"` on that Activity. The default redirect scheme is `arion-<lowercase packageName>`:
+
+```xml
+<activity android:name=".MainActivity" android:launchMode="singleTask" android:exported="true">
+    <!-- existing launcher intent-filter -->
+
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data
+            android:scheme="arion-com.example.app"
+            android:host="oauth"
+            android:path="/callback" />
+    </intent-filter>
+</activity>
+```
+
+2. Start the login from a user action (the SDK opens the system browser; PKCE verifier/challenge, state and nonce are generated internally):
+
+```kotlin
+ARIONIdentity.login(activity, object : ArionCallback<ArionUser>() {
+    override fun onSuccess(user: ArionUser) {
+        // Signed in and this installation is linked to the ARION account.
+        // Use user.userId / user.subject / user.displayName / user.username (only granted fields are present).
+    }
+
+    override fun onError(error: ArionException) {
+        // e.g. access_denied (cancelled), identity_unavailable (offline), invalid_grant.
+        // Keep the app usable; show a message or a retry button.
+    }
+})
+```
+
+3. Forward the redirect intent from both `onCreate()` and `onNewIntent()`:
+
+```kotlin
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    ARIONIdentity.handleRedirect(intent)
+    // setContentView(...)
+}
+
+override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    ARIONIdentity.handleRedirect(intent)
+}
+```
+
+4. Session helpers and ecosystem APIs (all callbacks run on the main thread, failures never crash the app):
+
+```kotlin
+if (ARIONIdentity.isSignedIn()) {
+    val user = ARIONIdentity.currentUser()
+    // user?.displayName, user?.userId, user?.username, user?.city, user?.phoneNumber
+}
+ARIONIdentity.refresh { /* rotates refresh token and reloads userinfo */ }
+ARIONIdentity.getAchievements { result -> /* Result<List<ArionAchievement>> */ }
+ARIONIdentity.getPoints { result -> /* Result<ArionPointsSummary> */ }
+ARIONIdentity.getLeaderboard("global") { result -> /* Result<List<ArionLeaderboardEntry>> */ }
+ARIONIdentity.submitSupportTicket("Subject", "Description", "normal") { result -> /* Result<ArionSupportTicket> */ }
+ARIONIdentity.logout { /* unlinks installation, revokes tokens, clears private storage */ }
+```
+
+What the SDK does for you:
+
+- fetches public OAuth config (`client_id`, redirect URIs, scopes, issuer) from `/sdk/connect`; no client secret exists in public Android clients;
+- opens `/oauth/authorize` with `response_type=code`, `scope` (default `openid profile`, or additional allowed scopes passed via `login(activity, listOf("openid","profile","profile:city","phone"), callback)`), `state`, `nonce`, `code_challenge`, `code_challenge_method=S256`;
+- validates redirect URI and state, exchanges the code with `code_verifier` at `/oauth/token`, stores access + rotating refresh tokens + expiry in private SharedPreferences;
+- calls `/oauth/userinfo` with the bearer token, then `/sdk/identity/link` (public client key + bearer) so the installation is attributed to the ARION user for server-side events/gamification;
+- refreshes automatically on expiry or HTTP 401; on logout calls `/sdk/identity/unlink` and `/oauth/revoke` (refresh token family + access token) and clears local tokens.
+
+Rules:
+
+- Never display or collect the user's ARION phone/password inside the app; use the browser login flow.
+- Never send points/balances/achievement unlock flags from the app; ARION rewards only server-evaluated events on linked installations.
+- Phone number is only returned when the user grants the `phone` scope; request it only when the app truly needs it. `sub` is pairwise per app — do not expect the same `sub` across apps.
+- Use the generated redirect scheme from `/sdk/connect` (`oauth.redirect_uris`); do not invent arbitrary redirect URIs. Owner can edit allowed redirect URIs/scopes at `/owner/sso`.
+- If `ARIONIdentity.login` fails with `identity_disabled` or `identity_unavailable`, hide or disable the login action gracefully instead of blocking the app.
+
 ## 5. Java interop
 
 ```java
@@ -238,6 +323,12 @@ ARION.getAds().load("home_native", new ArionCallback<List<ArionAd>>() {
     @Override public void onSuccess(List<ArionAd> ads) { /* render */ }
     @Override public void onError(ArionException error) { /* continue normally */ }
 });
+ARIONIdentity.login(this, new ArionCallback<ArionUser>() {
+    @Override public void onSuccess(ArionUser user) { /* signed in + linked */ }
+    @Override public void onError(ArionException error) { /* continue normally */ }
+});
+// In Activity.onCreate / onNewIntent:
+ARIONIdentity.handleRedirect(intent);
 ```
 
 ## 6. Reliability rules for the agent
@@ -248,6 +339,7 @@ ARION.getAds().load("home_native", new ArionCallback<List<ArionAd>>() {
 4. Keep the public key in `BuildConfig`/resources; never log it.
 5. Respect Remote Config keys that exist; use safe defaults when they are absent.
 6. If the app is RTL/Persian, keep the branding component LTR as designed (it contains fixed Latin attribution).
+7. For Login with ARION, always forward the redirect intent to `ARIONIdentity.handleRedirect(intent)` and keep the custom scheme registered in the manifest exactly matching `oauth.redirect_uris` from `/sdk/connect`.
 
 ## 7. Verification checklist
 
@@ -261,7 +353,9 @@ ARION.getAds().load("home_native", new ArionCallback<List<ArionAd>>() {
 - [ ] Changing a value in Remote Config is received after refresh (and the last cached value is used offline).
 - [ ] `ARION.ads.load` returns a campaign for an `arion`-routed placement, or fails gracefully; Tapsell placements are untouched.
 - [ ] About / Settings screen shows the exact mandatory ARION attribution.
-- [ ] `grep`/search confirms no owner/admin secret exists anywhere in the app or repo.
+- [ ] Login with ARION opens the browser with PKCE S256, returns via `arion-<packageName>://oauth/callback`, and `ARIONIdentity.handleRedirect(intent)` completes sign-in and links the installation.
+- [ ] `ARIONIdentity.getAchievements` / `getPoints` return server data after sign-in, and `logout` unlinks + revokes tokens.
+- [ ] `grep`/search confirms no owner/admin secret or OAuth client secret exists anywhere in the app or repo.
 
 ## 8. When something fails
 
@@ -273,3 +367,6 @@ ARION.getAds().load("home_native", new ArionCallback<List<ArionAd>>() {
 | HTTP 403 `module_disabled` | Module disabled for this app | Remove/disable that integration or ask owner to enable the module. |
 | HTTP 422 `record_validation_failed` | Field mismatch | Compare against the schema fields table in generated instructions. |
 | `10.0.2.2` connection refused on emulator | Local backend not reachable | Use `http://10.0.2.2:<port>/api/v1` for emulator-to-host; cleartext traffic must be allowed for local dev only. |
+| Login returns to browser/app but nothing happens | Redirect intent not forwarded or intent-filter missing/wrong scheme | Add `launchMode=singleTask` + intent-filter for the exact redirect URI and call `ARIONIdentity.handleRedirect(intent)` in `onCreate`/`onNewIntent`. |
+| `identity_unavailable` | `/sdk/connect` failed or `identity_login_enabled` disabled | Check connectivity, app status and Remote Config key; retry after ARION connects. |
+| Browser shows `503 sms_not_configured` during sign-up | MeliPayamak credentials not configured on server | Owner must set `MELIPAYAMAK_API_KEY`/`MELIPAYAMAK_FROM` (or username/password) in server `.env`; production never simulates SMS. |

@@ -242,7 +242,7 @@ final class DashboardController extends Controller
     public function updateSettings(Request $req, array $params): Response
     {
         $body = $req->body();
-        $allowedGroups = ['general', 'branding', 'api', 'retention', 'backup', 'security', 'notifications'];
+        $allowedGroups = ['general', 'branding', 'api', 'retention', 'backup', 'security', 'notifications', 'identity', 'gamification'];
         $validatedGroups = [];
         $errors = [];
         foreach ($body as $group => $values) {
@@ -318,6 +318,23 @@ final class DashboardController extends Controller
                 'on_key_rotated' => ['bool'],
                 'on_new_error' => ['bool'],
                 'on_backup' => ['bool'],
+                'on_new_user' => ['bool'],
+                'on_new_ticket' => ['bool'],
+            ],
+            'identity' => [
+                'allow_registration' => ['bool'],
+                'otp_ttl_minutes' => ['int', 2, 30],
+                'otp_resend_seconds' => ['int', 15, 600],
+                'otp_max_per_hour' => ['int', 1, 30],
+                'otp_max_attempts' => ['int', 3, 10],
+                'user_session_hours' => ['int', 1, 8760],
+                'deletion_grace_days' => ['int', 1, 90],
+                'password_min_length' => ['int', 8, 64],
+            ],
+            'gamification' => [
+                'leaderboard_enabled' => ['bool'],
+                'require_opt_in' => ['bool'],
+                'snapshot_hour_utc' => ['int', 0, 23],
             ],
         ];
         $clean = [];

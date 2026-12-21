@@ -9,7 +9,13 @@ use Arion\Controllers\AuthController;
 use Arion\Controllers\CatalogController;
 use Arion\Controllers\ConfigController;
 use Arion\Controllers\DashboardController;
+use Arion\Controllers\GamificationAdminController;
 use Arion\Controllers\HealthController;
+use Arion\Controllers\IdentityAdminController;
+use Arion\Controllers\AccountController;
+use Arion\Controllers\MeController;
+use Arion\Controllers\OAuthController;
+use Arion\Controllers\SupportAdminController;
 use Arion\Controllers\RecordController;
 use Arion\Controllers\SchemaController;
 use Arion\Controllers\SdkController;
@@ -19,6 +25,8 @@ use Arion\Core\Router;
 return static function (Router $router): void {
     $owner = [Middleware::owner()];
     $client = [Middleware::client()];
+    $user = [Middleware::user()];
+    $userOrBearer = [Middleware::userOrBearer()];
 
     // ---------------------------------------------------------------------
     // Public endpoints
@@ -153,4 +161,92 @@ return static function (Router $router): void {
     $router->post('/sdk/ads/click', [SdkController::class, 'click'], $client, 'sdk');
     $router->get('/sdk/config', [SdkController::class, 'config'], $client, 'sdk');
     $router->post('/sdk/errors', [SdkController::class, 'errors'], $client, 'sdk');
+    $router->post('/sdk/identity/link', [SdkController::class, 'identityLink'], $client, 'sdk');
+    $router->post('/sdk/identity/unlink', [SdkController::class, 'identityUnlink'], $client, 'sdk');
+
+    // ---------------------------------------------------------------------
+    // Public ecosystem & ARION account system (domain 3: end users)
+    // ---------------------------------------------------------------------
+    $router->get('/public/apps', [AccountController::class, 'publicApps'], [], 'public');
+    $router->get('/users/{id}/avatar', [AccountController::class, 'avatar'], [], 'public');
+    $router->post('/account/lookup', [AccountController::class, 'lookup'], [], 'account');
+    $router->post('/account/otp/request', [AccountController::class, 'requestOtp'], [], 'account');
+    $router->post('/account/otp/verify', [AccountController::class, 'verifyOtp'], [], 'account');
+    $router->post('/account/register', [AccountController::class, 'register'], [], 'account');
+    $router->post('/account/login', [AccountController::class, 'login'], [Middleware::loginThrottle()], 'account');
+    $router->post('/account/password/reset', [AccountController::class, 'resetPassword'], [], 'account');
+    $router->get('/account/me', [AccountController::class, 'me'], $user, 'account');
+    $router->post('/account/logout', [AccountController::class, 'logout'], $user, 'account');
+    $router->post('/account/change-password', [AccountController::class, 'changePassword'], $user, 'account');
+    $router->get('/account/sessions', [AccountController::class, 'sessions'], $user, 'account');
+    $router->delete('/account/sessions/{id}', [AccountController::class, 'revokeSession'], $user, 'account');
+    $router->put('/account/profile', [AccountController::class, 'updateProfile'], $user, 'account');
+    $router->put('/account/privacy', [AccountController::class, 'updatePrivacy'], $user, 'account');
+    $router->post('/account/delete-request', [AccountController::class, 'deleteRequest'], $user, 'account');
+    $router->get('/account/overview', [AccountController::class, 'overview'], $user, 'account');
+    $router->get('/account/apps', [AccountController::class, 'apps'], $user, 'account');
+    $router->post('/account/apps/{app_id}/disconnect', [AccountController::class, 'disconnectApp'], $user, 'account');
+
+    // OAuth 2.0 / OpenID Connect provider
+    $router->get('/.well-known/openid-configuration', [OAuthController::class, 'discovery'], [], 'oauth');
+    $router->get('/oauth/jwks', [OAuthController::class, 'jwks'], [], 'oauth');
+    $router->get('/oauth/authorize', [OAuthController::class, 'authorize'], [], 'oauth');
+    $router->get('/oauth/consent-info', [OAuthController::class, 'consentInfo'], [], 'oauth');
+    $router->post('/oauth/consent', [OAuthController::class, 'consent'], $user, 'oauth');
+    $router->post('/oauth/token', [OAuthController::class, 'token'], [], 'oauth');
+    $router->get('/oauth/userinfo', [OAuthController::class, 'userinfo'], [], 'oauth');
+    $router->post('/oauth/revoke', [OAuthController::class, 'revoke'], [], 'oauth');
+    $router->get('/oauth/logout', [OAuthController::class, 'logout'], [], 'oauth');
+
+    // End-user portal & SDK identity APIs (session cookie OR OAuth bearer token)
+    $router->get('/me/profile', [MeController::class, 'profile'], $userOrBearer, 'me');
+    $router->get('/me/apps', [MeController::class, 'apps'], $userOrBearer, 'me');
+    $router->get('/me/activity', [MeController::class, 'activity'], $userOrBearer, 'me');
+    $router->get('/me/achievements', [MeController::class, 'achievements'], $userOrBearer, 'me');
+    $router->get('/me/points', [MeController::class, 'points'], $userOrBearer, 'me');
+    $router->get('/me/leaderboard', [MeController::class, 'leaderboard'], $userOrBearer, 'me');
+    $router->get('/me/support/tickets', [MeController::class, 'supportTickets'], $userOrBearer, 'me');
+    $router->post('/me/support/tickets', [MeController::class, 'createSupportTicket'], $userOrBearer, 'me');
+    $router->get('/me/support/tickets/{id}', [MeController::class, 'showSupportTicket'], $userOrBearer, 'me');
+    $router->post('/me/support/tickets/{id}/messages', [MeController::class, 'replySupportTicket'], $userOrBearer, 'me');
+    $router->get('/me/support/attachments/{id}', [MeController::class, 'supportAttachment'], $userOrBearer, 'me');
+
+    // Owner: central identity, OAuth clients, consents, keys, audit
+    $router->get('/identity/overview', [IdentityAdminController::class, 'overview'], $owner, 'identity');
+    $router->get('/identity/accounts', [IdentityAdminController::class, 'accounts'], $owner, 'identity');
+    $router->get('/identity/accounts/{id}', [IdentityAdminController::class, 'accountShow'], $owner, 'identity');
+    $router->patch('/identity/accounts/{id}', [IdentityAdminController::class, 'accountStatus'], $owner, 'identity');
+    $router->delete('/identity/accounts/{id}', [IdentityAdminController::class, 'deleteAccount'], $owner, 'identity');
+    $router->post('/identity/accounts/{id}/revoke-sessions', [IdentityAdminController::class, 'revokeSessions'], $owner, 'identity');
+    $router->post('/identity/accounts/{id}/revoke-tokens', [IdentityAdminController::class, 'revokeTokens'], $owner, 'identity');
+    $router->get('/identity/clients', [IdentityAdminController::class, 'clients'], $owner, 'identity');
+    $router->put('/identity/clients/{app_id}', [IdentityAdminController::class, 'updateClient'], $owner, 'identity');
+    $router->get('/identity/consents', [IdentityAdminController::class, 'consents'], $owner, 'identity');
+    $router->delete('/identity/consents/{id}', [IdentityAdminController::class, 'revokeConsent'], $owner, 'identity');
+    $router->get('/identity/auth-events', [IdentityAdminController::class, 'authEvents'], $owner, 'identity');
+    $router->get('/identity/keys', [IdentityAdminController::class, 'keys'], $owner, 'identity');
+    $router->post('/identity/keys/rotate', [IdentityAdminController::class, 'rotateKeys'], $owner, 'identity');
+
+    // Owner: achievements, point rules, ledger, leaderboard
+    $router->get('/achievements', [GamificationAdminController::class, 'achievements'], $owner, 'gamification');
+    $router->post('/achievements', [GamificationAdminController::class, 'storeAchievement'], $owner, 'gamification');
+    $router->get('/achievements/{id}', [GamificationAdminController::class, 'showAchievement'], $owner, 'gamification');
+    $router->patch('/achievements/{id}', [GamificationAdminController::class, 'updateAchievement'], $owner, 'gamification');
+    $router->delete('/achievements/{id}', [GamificationAdminController::class, 'deleteAchievement'], $owner, 'gamification');
+    $router->get('/point-rules', [GamificationAdminController::class, 'pointRules'], $owner, 'gamification');
+    $router->post('/point-rules', [GamificationAdminController::class, 'storePointRule'], $owner, 'gamification');
+    $router->patch('/point-rules/{id}', [GamificationAdminController::class, 'updatePointRule'], $owner, 'gamification');
+    $router->delete('/point-rules/{id}', [GamificationAdminController::class, 'deletePointRule'], $owner, 'gamification');
+    $router->get('/points/ledger', [GamificationAdminController::class, 'ledger'], $owner, 'gamification');
+    $router->post('/points/adjust', [GamificationAdminController::class, 'adjustPoints'], $owner, 'gamification');
+    $router->get('/leaderboard', [GamificationAdminController::class, 'leaderboard'], $owner, 'gamification');
+    $router->get('/leaderboard/snapshots', [GamificationAdminController::class, 'snapshots'], $owner, 'gamification');
+    $router->post('/leaderboard/snapshots', [GamificationAdminController::class, 'createSnapshot'], $owner, 'gamification');
+
+    // Owner: central support
+    $router->get('/support/tickets', [SupportAdminController::class, 'index'], $owner, 'support');
+    $router->get('/support/tickets/{id}', [SupportAdminController::class, 'show'], $owner, 'support');
+    $router->post('/support/tickets/{id}/messages', [SupportAdminController::class, 'reply'], $owner, 'support');
+    $router->patch('/support/tickets/{id}', [SupportAdminController::class, 'update'], $owner, 'support');
+    $router->get('/support/attachments/{id}', [SupportAdminController::class, 'attachment'], $owner, 'support');
 };

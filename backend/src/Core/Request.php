@@ -24,6 +24,11 @@ final class Request
     public ?array $ownerSession = null;
     public ?array $application = null;
     public ?array $rateLimit = null;
+    /** ARION end-user context (user session cookie and/or OAuth bearer token) */
+    public ?array $user = null;
+    public ?array $userSession = null;
+    public ?array $oauth = null;
+    public ?array $oauthClient = null;
 
     public function __construct()
     {

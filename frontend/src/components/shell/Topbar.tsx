@@ -242,10 +242,10 @@ export function Topbar({ onOpenMenu, onOpenPalette }: { onOpenMenu: () => void; 
                   <div className="truncate text-xs text-muted">@{user?.username}</div>
                 </div>
                 <div className="p-1.5">
-                  <Link href="/settings/" onClick={closeMenus} className="nav-item py-2! text-xs">
+                  <Link href="/owner/settings/" onClick={closeMenus} className="nav-item py-2! text-xs">
                     <Settings size={15} /> {t("topbar.profile")}
                   </Link>
-                  <Link href="/security/?tab=owner" onClick={closeMenus} className="nav-item py-2! text-xs">
+                  <Link href="/owner/security/?tab=owner" onClick={closeMenus} className="nav-item py-2! text-xs">
                     <Monitor size={15} /> {t("topbar.changePassword")}
                   </Link>
                   <button type="button" onClick={() => void logout()} className="nav-item w-full py-2! text-xs text-bad! hover:bg-bad/10!">

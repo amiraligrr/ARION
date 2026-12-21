@@ -135,6 +135,10 @@ ErrorDocument 404 /404.html
     RewriteEngine On
     RewriteCond %{HTTPS} !=on
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    # Legacy owner dashboard paths → /owner/*
+    RewriteRule ^(apps|analytics|users|dynamic-data|ads|our-apps|remote-config|api-sdk|security|docs|settings|system)(/.*)?$ /owner/$1$2 [R=301,L,QSA]
+    # OpenID Connect discovery at the site root (issuer = ARION_PUBLIC_URL)
+    RewriteRule ^\\.well-known/openid-configuration$ /api/v1/.well-known/openid-configuration [L,QSA]
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -258,12 +262,22 @@ def main():
         f"ARION_UPLOAD_PATH={docroot}/uploads",
         f"ARION_BACKUP_PATH={docroot}/backend/storage/backups",
         "ARION_DOCS_PATH=docs",
-        "ARION_MAX_BODY_KB=2048",
-        "ARION_TRUST_PROXY=false",
+        f"ARION_SUPPORT_PATH={docroot}/backend/storage/support",
+        "ARION_USER_SESSION_HOURS=" + old_env.get("ARION_USER_SESSION_HOURS", "720"),
+        "ARION_OAUTH_ACCESS_TTL=" + old_env.get("ARION_OAUTH_ACCESS_TTL", "900"),
+        "ARION_OAUTH_REFRESH_TTL_DAYS=" + old_env.get("ARION_OAUTH_REFRESH_TTL_DAYS", "30"),
+        "ARION_SMS_PROVIDER=" + old_env.get("ARION_SMS_PROVIDER", "melipayamak"),
+        "ARION_MAX_BODY_KB=" + old_env.get("ARION_MAX_BODY_KB", "2048"),
+        "ARION_TRUST_PROXY=" + old_env.get("ARION_TRUST_PROXY", "false"),
     ]
+    # Preserve real MeliPayamak credentials across redeploys without printing them.
+    for sms_key in ("MELIPAYAMAK_API_KEY", "MELIPAYAMAK_FROM", "MELIPAYAMAK_USERNAME", "MELIPAYAMAK_PASSWORD"):
+        if old_env.get(sms_key):
+            env_lines.append(f"{sms_key}={old_env[sms_key]}")
 
     print("== Uploading backend ==")
     ftp.ensure_dir("/backend/storage/backups")
+    ftp.ensure_dir("/backend/storage/support")
     ftp.ensure_dir("/uploads")
     backend_root = ROOT / "backend"
     backend_files = []
@@ -292,6 +306,7 @@ def main():
 
     ftp.upload_bytes(("\n".join(env_lines) + "\n").encode(), "backend/.env")
     ftp.upload_bytes(b"", "backend/storage/backups/.gitkeep")
+    ftp.upload_bytes(b"", "backend/storage/support/.gitkeep")
     ftp.upload_bytes(b"", "uploads/.gitkeep")
 
     print("== Uploading API front controller ==")
@@ -335,10 +350,13 @@ try {{
     }}
     $backupDir = (string) \\Arion\\Core\\Env::get('ARION_BACKUP_PATH', '');
     $uploadDir = (string) \\Arion\\Core\\Env::get('ARION_UPLOAD_PATH', '');
+    $supportDir = (string) \\Arion\\Core\\Env::get('ARION_SUPPORT_PATH', '');
     @mkdir($backupDir, 0770, true);
     @mkdir($uploadDir, 0775, true);
+    @mkdir($supportDir, 0770, true);
     @file_put_contents($backupDir . '/.gitkeep', '');
-    echo json_encode(['ok' => true, 'migrations' => $ran, 'owner' => $owner, 'backup_writable' => is_writable($backupDir), 'upload_writable' => is_writable($uploadDir)]);
+    @file_put_contents($supportDir . '/.gitkeep', '');
+    echo json_encode(['ok' => true, 'migrations' => $ran, 'owner' => $owner, 'backup_writable' => is_writable($backupDir), 'upload_writable' => is_writable($uploadDir), 'support_writable' => $supportDir === '' || is_writable($supportDir)]);
 }} catch (Throwable $e) {{
     http_response_code(500);
     echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
@@ -362,7 +380,7 @@ try {{
     status, health = http_json(f"{base_url}/api/v1/health")
     print("   health:", status, json.dumps(health)[:200])
     # Public pages
-    for path in ["/", "/login/", "/apps/", "/api/v1/openapi.yaml"]:
+    for path in ["/", "/login/", "/owner/", "/account/login/", "/portal/", "/api/v1/openapi.yaml", "/.well-known/openid-configuration"]:
         try:
             req = urllib.request.Request(base_url + path, headers={"User-Agent": "arion-deploy-check"})
             resp = urllib.request.urlopen(req, timeout=30)

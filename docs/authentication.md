@@ -1,6 +1,12 @@
 # Authentication
 
-ARION has exactly two authentication domains. They never overlap.
+ARION has exactly three authentication domains. They never overlap:
+
+1. **Owner** — `arion_session` cookie + CSRF (this document, section 1).
+2. **Public client key** — `X-ARION-Key` / `Authorization: Bearer arion_pk_…` (section 2).
+3. **ARION end-user** — `arion_user_session` cookie + user CSRF or an OAuth bearer access token (`ar_at_…`) for `/account/*` and `/me/*`; see [`IDENTITY_AND_SSO.md`](IDENTITY_AND_SSO.md).
+
+User accounts can never access owner/admin endpoints; owner sessions and client keys never authorize user endpoints.
 
 ## 1. Owner authentication (dashboard / admin API)
 
@@ -52,11 +58,24 @@ Errors: `401 unauthenticated`, `401 invalid_credentials`, `429 too_many_attempts
 | Database password | env only | never | **never** | **never** |
 | Public client key `arion_pk_…` | encrypted + hash | shown to owner on demand | **yes** (BuildConfig/resource) | avoid committing real keys |
 
+## 3.1 ARION end-user authentication (Login with ARION)
+
+- Central end-user accounts live in `arion_users` with phone + OTP registration (MeliPayamak) and Argon2id passwords.
+- Web portal uses cookie `arion_user_session` (HttpOnly, SHA-256 stored token) + `X-CSRF-Token` from `/account/me`, `/account/login` or `/account/register`. Owner and user CSRF tokens are separate in the frontend API client (`setCsrfToken` vs `setUserCsrfToken`).
+- Android apps use OAuth 2.0 Authorization Code + PKCE S256 through `ARIONIdentity`: authorization endpoint `/api/v1/oauth/authorize`, token endpoint `/api/v1/oauth/token` (public client `client_id`, no secret), userinfo `/api/v1/oauth/userinfo` with `Authorization: Bearer ar_at_…`, refresh rotation with reuse detection, revocation `/api/v1/oauth/revoke`, logout `/api/v1/oauth/logout`.
+- OAuth bearer tokens are bound to one client/application and the user's active consent; `/me/*` and `/sdk/identity/link|unlink` validate the token, consent and (for SDK link) the client key's application.
+- `/account/me`, `/account/logout`, `/account/change-password`, `/account/sessions*`, `/account/profile`, `/account/privacy`, `/account/delete-request`, `/account/overview`, `/account/apps*`, and `/oauth/consent` require the user session; CSRF required on writes.
+
+See [`IDENTITY_AND_SSO.md`](IDENTITY_AND_SSO.md) for full details, error codes and token lifecycle.
+
 ## 4. Other public endpoints
 
 - `GET /health` — minimal status (no internals).
 - `GET /openapi.yaml` — public API specification.
 - `GET /apps/{id}/icon` — generated/uploaded icon.
+- `GET /users/{id}/avatar` — ARION account avatar or generated SVG initials.
+- `GET /public/apps` — published app catalog for the landing page.
+- `GET /.well-known/openid-configuration` (rewritten to `/api/v1/.well-known/openid-configuration`) and `GET /api/v1/oauth/jwks` — OIDC discovery and public signing keys.
 - `GET /cron/run?key=<ARION_CRON_KEY>` — runs due jobs; constant-time key comparison; `403 invalid_cron_key` otherwise.
 
 ## 5. Hardening checklist for deployments
@@ -67,3 +86,6 @@ Errors: `401 unauthenticated`, `401 invalid_credentials`, `429 too_many_attempts
 - Keep `backend/.env` outside the web root or protected by `Require all denied` (verify it returns 403).
 - Review `GET /security/audit-logs` and `GET /system/api-logs` periodically.
 - Rotate the public key of an app if it is leaked; rotate the owner password if compromised (revokes all other sessions).
+- Configure MeliPayamak credentials before enabling production registration; until then OTP returns `503 sms_not_configured` by design. Never set `ARION_SMS_PROVIDER=log` in production.
+- Rotate OIDC signing keys from `/owner/sso` if suspected compromised; old retired keys remain in JWKS for verification.
+- Verify `/backend/.env` and storage paths return 403 and that root `.htaccess` rewrites OIDC discovery; schedule cron for retention/backups/snapshots.

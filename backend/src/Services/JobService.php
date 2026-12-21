@@ -10,7 +10,7 @@ use Arion\Core\Settings;
 
 final class JobService
 {
-    public const JOBS = ['retention', 'backup'];
+    public const JOBS = ['retention', 'backup', 'snapshots'];
 
     /** @return array<int,array<string,mixed>> results of jobs executed during this tick */
     public static function tick(): array
@@ -32,6 +32,11 @@ final class JobService
         } catch (\Throwable $e) {
             error_log('[arion] scheduled backup failed: ' . $e->getMessage());
             $results[] = ['job' => 'backup', 'status' => 'error', 'message' => $e->getMessage()];
+        }
+        $lastSnapshots = Database::fetch("SELECT last_run_at FROM job_runs WHERE job_name = 'snapshots'");
+        $snapDue = !$lastSnapshots || $lastSnapshots['last_run_at'] === null || strtotime((string) $lastSnapshots['last_run_at'] . ' UTC') < time() - 86400;
+        if ($snapDue) {
+            $results[] = self::run('snapshots');
         }
         return $results;
     }
@@ -60,6 +65,7 @@ final class JobService
             $result = match ($job) {
                 'retention' => self::retention(),
                 'backup' => ['message' => BackupService::scheduleIfDue() ? 'Scheduled backup completed.' : 'No scheduled backup was due.'],
+                'snapshots' => ['message' => 'Leaderboard snapshots updated: ' . GamificationService::snapshotLeaderboards() . ' period(s).'],
                 default => throw new \InvalidArgumentException("Unknown job: {$job}"),
             };
             $duration = (int) round((microtime(true) - $started) * 1000);
@@ -123,6 +129,14 @@ final class JobService
         $counts['notifications_deleted'] = Database::execute('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < (UTC_TIMESTAMP() - INTERVAL 90 DAY)');
         $counts['rate_limits_deleted'] = RateLimiter::cleanup();
 
+        // Identity / OAuth / support housekeeping
+        $counts['phone_verifications_deleted'] = Database::execute('DELETE FROM phone_verifications WHERE expires_at < (UTC_TIMESTAMP() - INTERVAL 2 DAY) OR (consumed_at IS NOT NULL AND consumed_at < (UTC_TIMESTAMP() - INTERVAL 2 DAY))');
+        $counts['oauth_codes_deleted'] = Database::execute('DELETE FROM oauth_authorization_codes WHERE expires_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY) OR (consumed_at IS NOT NULL AND consumed_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY))');
+        $counts['oauth_access_tokens_deleted'] = Database::execute('DELETE FROM oauth_access_tokens WHERE expires_at < (UTC_TIMESTAMP() - INTERVAL 30 DAY) OR (revoked_at IS NOT NULL AND revoked_at < (UTC_TIMESTAMP() - INTERVAL 30 DAY))');
+        $counts['oauth_refresh_tokens_deleted'] = Database::execute('DELETE FROM oauth_refresh_tokens WHERE expires_at < (UTC_TIMESTAMP() - INTERVAL 30 DAY) OR (revoked_at IS NOT NULL AND revoked_at < (UTC_TIMESTAMP() - INTERVAL 30 DAY))');
+        $counts['login_attempts_deleted'] += Database::execute("DELETE FROM login_attempts WHERE email LIKE 'user:%' AND attempted_at < (UTC_TIMESTAMP() - INTERVAL 30 DAY)");
+        $counts['users_purged'] = IdentityService::purgeExpiredDeletions();
+
         $summary = [];
         foreach ($counts as $key => $value) {
             if ($value > 0) {
@@ -145,7 +159,12 @@ final class JobService
             $row = $byName[$job] ?? null;
             $out[] = [
                 'name' => $job,
-                'label' => $job === 'retention' ? 'Retention & cleanup' : 'Scheduled backups',
+                'label' => match ($job) {
+                    'retention' => 'Retention & cleanup',
+                    'backup' => 'Scheduled backups',
+                    'snapshots' => 'Leaderboard snapshots',
+                    default => $job,
+                },
                 'last_run_at' => $row['last_run_at'] ?? null,
                 'last_status' => $row['last_status'] ?? 'never',
                 'last_message' => $row['last_message'] ?? null,

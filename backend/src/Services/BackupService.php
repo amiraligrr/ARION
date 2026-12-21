@@ -138,7 +138,7 @@ final class BackupService
             Database::execute('UPDATE backups SET status = "failed", message = ? WHERE id = ?', [substr($error, 0, 500), $id]);
             self::recordJob('backup', 'error', substr($error, 0, 500), $durationMs);
             AuditService::log('system', $ownerId !== null ? (string) $ownerId : null, 'backup.failed', 'backup', (string) $id, ['trigger' => $trigger, 'error' => substr($error, 0, 200)]);
-            NotificationService::create('backup', 'error', 'Database backup failed', 'The ' . $trigger . ' backup could not be completed.', '/settings?tab=backup', 'on_backup');
+            NotificationService::create('backup', 'error', 'Database backup failed', 'The ' . $trigger . ' backup could not be completed.', '/owner/settings/?tab=backup', 'on_backup');
             throw new ApiException(500, 'backup_failed', 'Backup failed. Verify that mysqldump is available and database credentials are valid.');
         }
 
@@ -149,7 +149,7 @@ final class BackupService
         Database::execute('UPDATE backups SET status = "completed", size_bytes = ?, message = NULL WHERE id = ?', [$size, $id]);
         self::recordJob('backup', 'success', "Backup {$filename} completed ({$size} bytes).", $durationMs);
         AuditService::log($ownerId !== null ? 'owner' : 'system', $ownerId !== null ? (string) $ownerId : null, 'backup.completed', 'backup', (string) $id, ['trigger' => $trigger, 'filename' => $filename, 'size_bytes' => $size]);
-        NotificationService::create('backup', 'success', 'Database backup completed', "{$filename} (" . self::formatBytes($size) . ') was created.', '/settings?tab=backup', 'on_backup');
+        NotificationService::create('backup', 'success', 'Database backup completed', "{$filename} (" . self::formatBytes($size) . ') was created.', '/owner/settings/?tab=backup', 'on_backup');
         self::prune((int) Settings::get('backup.keep', 14));
         return self::format(self::find($id));
     }

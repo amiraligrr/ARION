@@ -4,6 +4,8 @@ import com.amiraligrr.arion.branding.ArionBranding
 import com.amiraligrr.arion.internal.ArionBackoff
 import com.amiraligrr.arion.internal.ArionConfigResolver
 import com.amiraligrr.arion.internal.ArionErrorParser
+import com.amiraligrr.arion.internal.ArionOAuthConfig
+import com.amiraligrr.arion.internal.ArionPkce
 import com.amiraligrr.arion.internal.ArionTime
 import com.amiraligrr.arion.internal.ArionValidators
 import org.json.JSONObject
@@ -139,6 +141,134 @@ class ArionCoreTest {
         assertEquals("The ads module is disabled", parsed.message)
         assertNull(ArionErrorParser.parse("not json").code)
         assertNull(ArionErrorParser.parse(null).message)
+    }
+
+    @Test
+    fun pkceMatchesRfc7636VectorAndUsesUnpaddedBase64Url() {
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", ArionPkce.codeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        assertEquals("aGVsbG8", ArionPkce.base64Url("hello".toByteArray()))
+        assertEquals("Zg", ArionPkce.base64Url("f".toByteArray()))
+        assertEquals("Zg", ArionPkce.base64Url(byteArrayOf('f'.code.toByte())))
+        assertEquals("AA", ArionPkce.base64Url(byteArrayOf(0)))
+        assertEquals("-_8", ArionPkce.base64Url(byteArrayOf(0xFB.toByte(), 0xFF.toByte())))
+        val verifier = ArionPkce.newVerifier()
+        assertTrue(verifier.length in 43..128)
+        assertTrue(verifier.all { it.isLetterOrDigit() || it in "-._~" })
+        assertEquals(32, ArionPkce.newState().length)
+        assertEquals(32, ArionPkce.newNonce().length)
+    }
+
+    @Test
+    fun authorizationUrlAndRedirectParsingFollowOAuthContract() {
+        val url = ArionPkce.buildAuthorizationUrl(
+            baseUrl = "https://arion.example/api/v1",
+            clientId = "arion_app_app_123",
+            redirectUri = "arion-com.example.app://oauth/callback",
+            scope = "openid profile",
+            state = "state123",
+            nonce = "nonce456",
+            codeChallenge = "challenge789",
+        )
+        assertTrue(url.startsWith("https://arion.example/api/v1/oauth/authorize?"))
+        assertTrue(url.contains("response_type=code"))
+        assertTrue(url.contains("code_challenge_method=S256"))
+        assertTrue(url.contains("code_challenge=challenge789"))
+        assertTrue(url.contains("scope=openid%20profile"))
+        assertTrue(url.contains("redirect_uri=arion-com.example.app%3A%2F%2Foauth%2Fcallback"))
+        val query = ArionPkce.parseQuery(url.substringAfter("?"))
+        assertEquals("code", query["response_type"])
+        assertEquals("arion_app_app_123", query["client_id"])
+        assertEquals("arion-com.example.app://oauth/callback", query["redirect_uri"])
+        assertEquals("S256", query["code_challenge_method"])
+
+        val redirect = ArionPkce.parseRedirect(
+            "arion-com.example.app://oauth/callback?code=ar_ac_abc&state=state123",
+            "arion-com.example.app://oauth/callback",
+        )
+        assertEquals("ar_ac_abc", redirect?.code)
+        assertEquals("state123", redirect?.state)
+        assertNull(ArionPkce.parseRedirect("arion-com.evil://oauth/callback?code=x", "arion-com.example.app://oauth/callback"))
+        assertNull(ArionPkce.parseRedirect("https://arion.example/api/v1/oauth/authorize?code=x", "arion-com.example.app://oauth/callback"))
+        val denied = ArionPkce.parseRedirect(
+            "arion-com.example.app://oauth/callback?error=access_denied&error_description=User%20denied&state=state123",
+            "arion-com.example.app://oauth/callback",
+        )
+        assertEquals("access_denied", denied?.error)
+        assertEquals("User denied", denied?.errorDescription)
+        assertNull(denied?.code)
+    }
+
+    @Test
+    fun oauthConfigRoundTripsFromConnectPayload() {
+        val json = JSONObject(
+            """
+            {
+              "enabled": true,
+              "client_id": "arion_app_app_123",
+              "redirect_uris": ["arion-com.example.app://oauth/callback"],
+              "allowed_scopes": ["openid", "profile", "profile:city", "phone"],
+              "issuer": "https://arion.example"
+            }
+            """.trimIndent()
+        )
+        val config = ArionOAuthConfig.fromJson(json)
+        assertEquals(true, config?.enabled)
+        assertEquals("arion_app_app_123", config?.clientId)
+        assertEquals(listOf("arion-com.example.app://oauth/callback"), config?.redirectUris)
+        assertEquals(listOf("openid", "profile", "profile:city", "phone"), config?.allowedScopes)
+        val roundTrip = ArionOAuthConfig.fromJson(config?.toJson())
+        assertEquals(config, roundTrip)
+        assertNull(ArionOAuthConfig.fromJson(null))
+    }
+
+    @Test
+    fun identityModelsParseUserInfoAchievementsPointsAndTicket() {
+        val user = ArionUser.fromJson(
+            JSONObject(
+                """
+                {
+                  "sub": "sub_abc123",
+                  "name": "Sara Testi",
+                  "given_name": "Sara",
+                  "family_name": "Testi",
+                  "preferred_username": "sara_test",
+                  "picture": "https://arion.example/uploads/a.png",
+                  "city": "Shiraz",
+                  "phone_number": "+989121234567",
+                  "phone_number_verified": true
+                }
+                """.trimIndent()
+            )
+        )
+        assertEquals("sub_abc123", user.subject)
+        assertEquals("Sara Testi", user.displayName)
+        assertEquals("sara_test", user.username)
+        assertEquals("Shiraz", user.city)
+        assertEquals("+989121234567", user.phoneNumber)
+        assertTrue(user.phoneVerified)
+        assertEquals("usr_1", user.mergedWithLink(JSONObject("""{"user_id":"usr_1","avatar_url":"/uploads/b.png"}""")).userId)
+
+        val achievement = ArionAchievement.fromJson(
+            JSONObject("""{"id":7,"code":"first","name":"First","description":"D","icon":"trophy","points":50,"scope":"application","app_id":"app_1","app_name":"Demo","unlocked":true,"unlocked_at":"2026-12-22 10:00:00","progress":{"current":1,"target":1}}""")
+        )
+        assertEquals(7, achievement.id)
+        assertTrue(achievement.unlocked)
+        assertEquals(1, achievement.progressCurrent)
+        assertEquals(1, achievement.progressTarget)
+
+        val summary = ArionPointsSummary.fromJson(
+            JSONObject("""{"balance":95,"lifetime_earned":95,"history":[{"id":1,"points":5,"reason":"Open reward","source_type":"rule","app_id":"app_1","app_name":"Demo","created_at":"2026-12-22 10:01:00"}]}""")
+        )
+        assertEquals(95, summary.balance)
+        assertEquals(95, summary.lifetimeEarned)
+        assertEquals(1, summary.history.size)
+        assertEquals("rule", summary.history[0].sourceType)
+
+        val ticket = ArionSupportTicket.fromJson(
+            JSONObject("""{"id":3,"ticket_no":"TK-123456","subject":"Help","status":"open","priority":"high","created_at":"2026-12-22 10:02:00","messages":[{"id":1}]}""")
+        )
+        assertEquals("TK-123456", ticket.ticketNo)
+        assertEquals(1, ticket.messagesCount)
     }
 
     @Test

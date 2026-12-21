@@ -36,6 +36,10 @@ final class DocsService
         ['slug' => 'deployment', 'title' => 'Deployment', 'file' => 'deployment.md', 'category' => 'Operations', 'description' => 'Docker Compose deployment, environment variables and hardening.'],
         ['slug' => 'backup-recovery', 'title' => 'Backup & Recovery', 'file' => 'backup-recovery.md', 'category' => 'Operations', 'description' => 'Database backup automation, retention and restore procedure.'],
         ['slug' => 'testing', 'title' => 'Testing', 'file' => 'testing.md', 'category' => 'Operations', 'description' => 'Automated backend, SDK and end-to-end test coverage.'],
+        ['slug' => 'identity-and-sso', 'title' => 'Identity & Login with ARION', 'file' => 'IDENTITY_AND_SSO.md', 'category' => 'Identity', 'description' => 'ARION accounts, OTP/MeliPayamak, OAuth 2.0/OIDC PKCE, consents, scopes, claims and token lifecycle.'],
+        ['slug' => 'sdk-documentation', 'title' => 'Android SDK Documentation', 'file' => 'SDK_DOCUMENTATION.md', 'category' => 'Android SDK', 'description' => 'Complete ARION Android SDK reference including core modules and ARIONIdentity.'],
+        ['slug' => 'architecture', 'title' => 'Architecture', 'file' => 'ARCHITECTURE.md', 'category' => 'Reference', 'description' => 'System architecture, components, request flows, data model and deployment topology.'],
+        ['slug' => 'security', 'title' => 'Security', 'file' => 'SECURITY.md', 'category' => 'Security', 'description' => 'Threat model, authentication domains, OAuth/OTP hardening, privacy and operational security.'],
     ];
 
     public static function docsDir(): string

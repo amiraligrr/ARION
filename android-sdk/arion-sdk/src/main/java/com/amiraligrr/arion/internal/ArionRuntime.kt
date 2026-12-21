@@ -51,6 +51,7 @@ internal class ArionRuntime {
     private var executor: ScheduledExecutorService? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val configJson = AtomicReference<JSONObject?>(null)
+    private val oauthRef = AtomicReference<ArionOAuthConfig?>(null)
     private val moduleFlags = ConcurrentHashMap<String, Boolean>()
     private val flushing = AtomicBoolean(false)
     private val flushSoonScheduled = AtomicBoolean(false)
@@ -95,6 +96,7 @@ internal class ArionRuntime {
         http = ArionHttp(cfg.baseUrl, key, cfg)
         ArionModule.values().forEach { moduleFlags[it.key] = true }
         loadCachedConfig()
+        loadCachedOAuthConfig()
         executor = Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "arion-sdk").apply { isDaemon = true }
         }
@@ -114,6 +116,11 @@ internal class ArionRuntime {
     private fun loadCachedConfig() {
         val cached = prefs?.configJson ?: return
         runCatching { configJson.set(JSONObject(cached)) }
+    }
+
+    private fun loadCachedOAuthConfig() {
+        val cached = prefs?.oauthConfigJson ?: return
+        runCatching { oauthRef.set(ArionOAuthConfig.fromJson(JSONObject(cached))) }
     }
 
     private fun registerLifecycle(app: Context) {
@@ -377,6 +384,10 @@ internal class ArionRuntime {
                             moduleFlags[module.key] = modules.optBoolean(module.key, true)
                         }
                     }
+                }
+                ArionOAuthConfig.fromJson(data?.optJSONObject("oauth"))?.let { oauth ->
+                    oauthRef.set(oauth)
+                    p.oauthConfigJson = oauth.toJson().toString()
                 }
                 if (data?.optJSONObject("sdk")?.optBoolean("update_required", false) == true) {
                     ArionLogger.w("ARION server reports that this SDK version is below the minimum supported version")
@@ -657,6 +668,61 @@ internal class ArionRuntime {
     // ───────────────────────────── Internal helpers ─────────────────────────────
 
     internal data class DeviceInfo(val appVersion: String, val osVersion: String, val deviceModel: String, val locale: String)
+
+    // ───────────────────────────── Identity helper access (internal SDK use) ─────────────────────────────
+
+    val oauthConfigValue: ArionOAuthConfig? get() = oauthRef.get()
+    val oauthStore: ArionPrefs? get() = prefs
+    val httpClient: ArionHttp? get() = http
+    val apiBaseUrl: String get() = config.baseUrl.trimEnd('/')
+
+    /** Synchronously refresh /sdk/connect if needed. Call only from the SDK executor thread. */
+    internal fun ensureConnectedBlocking(): Boolean {
+        if (!initialized || !validKey) return false
+        if (oauthRef.get()?.let { it.enabled && it.clientId.isNotBlank() } == true) return true
+        connectNow()
+        return oauthRef.get()?.let { it.enabled && it.clientId.isNotBlank() } == true
+    }
+
+    internal fun <T> runAsync(callback: ((Result<T>) -> Unit)?, work: () -> Result<T>) {
+        if (!initialized) {
+            deliver(callback, Result.failure(ArionException("ARION is not initialized")))
+            return
+        }
+        submit {
+            val result = runCatching { work() }.getOrElse { t ->
+                Result.failure(t as? ArionException ?: ArionException(t.message ?: "ARION request failed", null, t))
+            }
+            deliver(callback, result)
+        }
+    }
+
+    internal fun postMain(block: () -> Unit) {
+        mainHandler.post { runCatching(block) }
+    }
+
+    internal fun <T> deliverResult(callback: ((Result<T>) -> Unit)?, result: Result<T>) {
+        deliver(callback, result)
+    }
+
+    internal fun persistOAuthTokens(
+        accessToken: String?,
+        refreshToken: String?,
+        expiresInSeconds: Long,
+        idToken: String?,
+        userJson: String?,
+    ) {
+        val p = prefs ?: return
+        p.oauthAccessToken = accessToken
+        p.oauthRefreshToken = refreshToken
+        p.oauthAccessExpiresAtMs = if (accessToken == null) 0L else System.currentTimeMillis() + expiresInSeconds * 1000L
+        p.oauthIdToken = idToken
+        if (userJson != null) p.oauthUserJson = userJson
+    }
+
+    internal fun clearOAuthSession() {
+        prefs?.clearOAuthSession()
+    }
 
     private fun deviceInfo(): DeviceInfo {
         val ctx = appContext

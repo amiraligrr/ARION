@@ -14,7 +14,8 @@ function LoginContent() {
   const { user, loading, login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/";
+  const requestedNext = searchParams.get("next") || "/owner/";
+  const next = requestedNext.startsWith("/owner") ? requestedNext : "/owner/";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -24,7 +25,7 @@ function LoginContent() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace(next.startsWith("/") && !next.startsWith("/login") ? next : "/");
+      router.replace(next);
     }
   }, [loading, user, router, next]);
 
@@ -38,7 +39,7 @@ function LoginContent() {
     setSubmitting(true);
     try {
       await login(username.trim(), password);
-      router.replace(next.startsWith("/") && !next.startsWith("/login") ? next : "/");
+      router.replace(next);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) setError(t("error.rateLimited"));

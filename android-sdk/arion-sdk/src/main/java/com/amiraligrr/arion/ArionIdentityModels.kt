@@ -1,0 +1,201 @@
+package com.amiraligrr.arion
+
+import com.amiraligrr.arion.internal.ArionConfigResolver
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Signed-in ARION end-user returned by `ARIONIdentity` after Login with ARION. */
+data class ArionUser(
+    /** Pairwise, app-specific subject from OpenID Connect `userinfo` (never the raw phone number). */
+    val subject: String,
+    /** Public opaque ARION account id (`usr_…`) when the installation was linked. */
+    val userId: String?,
+    val username: String?,
+    val displayName: String?,
+    val firstName: String?,
+    val lastName: String?,
+    val pictureUrl: String?,
+    val city: String?,
+    val phoneNumber: String?,
+    val phoneVerified: Boolean,
+    val claims: Map<String, Any?>,
+) {
+    internal fun toJson(): JSONObject {
+        val obj = JSONObject()
+            .put("subject", subject)
+            .put("user_id", userId ?: JSONObject.NULL)
+            .put("username", username ?: JSONObject.NULL)
+            .put("display_name", displayName ?: JSONObject.NULL)
+            .put("first_name", firstName ?: JSONObject.NULL)
+            .put("last_name", lastName ?: JSONObject.NULL)
+            .put("picture_url", pictureUrl ?: JSONObject.NULL)
+            .put("city", city ?: JSONObject.NULL)
+            .put("phone_number", phoneNumber ?: JSONObject.NULL)
+            .put("phone_verified", phoneVerified)
+        val c = JSONObject()
+        claims.forEach { (k, v) -> c.put(k, JSONObject.wrap(v) ?: JSONObject.NULL) }
+        obj.put("claims", c)
+        return obj
+    }
+
+    internal fun mergedWithLink(linkUser: JSONObject?): ArionUser {
+        if (linkUser == null) return this
+        return copy(
+            userId = linkUser.optString("user_id", "").ifBlank { userId },
+            username = linkUser.optString("username", "").ifBlank { username },
+            displayName = linkUser.optString("display_name", "").ifBlank { linkUser.optString("full_name", "").ifBlank { displayName } },
+            firstName = linkUser.optString("first_name", "").ifBlank { firstName },
+            lastName = linkUser.optString("last_name", "").ifBlank { lastName },
+            pictureUrl = linkUser.optString("avatar_url", "").ifBlank { pictureUrl },
+            city = linkUser.optString("city", "").ifBlank { city },
+            phoneNumber = linkUser.optString("phone", "").ifBlank { phoneNumber },
+            phoneVerified = if (linkUser.has("phone_verified")) linkUser.optBoolean("phone_verified", phoneVerified) else phoneVerified,
+        )
+    }
+
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionUser {
+            val claimsMap = runCatching { ArionConfigResolver.jsonToKotlin(json) as? Map<String, Any?> }.getOrNull() ?: emptyMap()
+            return ArionUser(
+                subject = json.optString("sub", ""),
+                userId = json.optString("user_id", "").ifBlank { null },
+                username = json.optString("preferred_username", json.optString("username", "")).ifBlank { null },
+                displayName = json.optString("name", json.optString("display_name", "")).ifBlank { null },
+                firstName = json.optString("given_name", json.optString("first_name", "")).ifBlank { null },
+                lastName = json.optString("family_name", json.optString("last_name", "")).ifBlank { null },
+                pictureUrl = json.optString("picture", json.optString("avatar_url", "")).ifBlank { null },
+                city = json.optString("city", "").ifBlank { null },
+                phoneNumber = json.optString("phone_number", json.optString("phone", "")).ifBlank { null },
+                phoneVerified = json.optBoolean("phone_number_verified", json.optBoolean("phone_verified", false)),
+                claims = claimsMap,
+            )
+        }
+    }
+}
+
+/** An achievement definition with progress for the signed-in ARION user. */
+data class ArionAchievement(
+    val id: Int,
+    val code: String,
+    val name: String,
+    val description: String,
+    val icon: String?,
+    val points: Int,
+    val scope: String?,
+    val appId: String?,
+    val appName: String?,
+    val unlocked: Boolean,
+    val unlockedAt: String?,
+    val progressCurrent: Int,
+    val progressTarget: Int,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionAchievement {
+            val progress = json.optJSONObject("progress")
+            return ArionAchievement(
+                id = json.optInt("id", 0),
+                code = json.optString("code", ""),
+                name = json.optString("name", ""),
+                description = json.optString("description", ""),
+                icon = json.optString("icon", "").ifBlank { null },
+                points = json.optInt("points", 0),
+                scope = json.optString("scope", "").ifBlank { null },
+                appId = json.optString("app_id", "").ifBlank { null },
+                appName = json.optString("app_name", "").ifBlank { null },
+                unlocked = json.optBoolean("unlocked", false),
+                unlockedAt = json.optString("unlocked_at", "").ifBlank { null },
+                progressCurrent = progress?.optInt("current", 0) ?: json.optInt("progress_current", 0),
+                progressTarget = progress?.optInt("target", 1) ?: json.optInt("progress_target", 1),
+            )
+        }
+    }
+}
+
+data class ArionPointEntry(
+    val id: Int,
+    val points: Int,
+    val reason: String,
+    val sourceType: String,
+    val appId: String?,
+    val appName: String?,
+    val createdAt: String?,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionPointEntry = ArionPointEntry(
+            id = json.optInt("id", 0),
+            points = json.optInt("points", 0),
+            reason = json.optString("reason", ""),
+            sourceType = json.optString("source_type", ""),
+            appId = json.optString("app_id", "").ifBlank { null },
+            appName = json.optString("app_name", "").ifBlank { null },
+            createdAt = json.optString("created_at", "").ifBlank { null },
+        )
+    }
+}
+
+/** Server-side points summary (`/me/points`). Points are always calculated and stored on the server. */
+data class ArionPointsSummary(
+    val balance: Int,
+    val lifetimeEarned: Int,
+    val history: List<ArionPointEntry>,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionPointsSummary {
+            val arr = json.optJSONArray("history") ?: JSONArray()
+            val list = ArrayList<ArionPointEntry>(arr.length())
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { list.add(ArionPointEntry.fromJson(it)) }
+            }
+            return ArionPointsSummary(
+                balance = json.optInt("balance", 0),
+                lifetimeEarned = json.optInt("lifetime_earned", 0),
+                history = list,
+            )
+        }
+    }
+}
+
+data class ArionSupportTicket(
+    val id: Int,
+    val ticketNo: String,
+    val subject: String,
+    val status: String,
+    val priority: String,
+    val createdAt: String?,
+    val messagesCount: Int,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionSupportTicket {
+            val messages = json.optJSONArray("messages")
+            return ArionSupportTicket(
+                id = json.optInt("id", 0),
+                ticketNo = json.optString("ticket_no", ""),
+                subject = json.optString("subject", ""),
+                status = json.optString("status", "open"),
+                priority = json.optString("priority", "normal"),
+                createdAt = json.optString("created_at", "").ifBlank { null },
+                messagesCount = messages?.length() ?: json.optInt("messages_count", 0),
+            )
+        }
+    }
+}
+
+data class ArionLeaderboardEntry(
+    val rank: Int,
+    val userId: String,
+    val displayName: String,
+    val username: String?,
+    val avatarUrl: String?,
+    val points: Int,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionLeaderboardEntry = ArionLeaderboardEntry(
+            rank = json.optInt("rank", 0),
+            userId = json.optString("user_id", ""),
+            displayName = json.optString("display_name", ""),
+            username = json.optString("username", "").ifBlank { null },
+            avatarUrl = json.optString("avatar_url", "").ifBlank { null },
+            points = json.optInt("points", 0),
+        )
+    }
+}

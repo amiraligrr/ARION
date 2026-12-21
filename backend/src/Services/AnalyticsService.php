@@ -102,6 +102,20 @@ final class AnalyticsService
         ];
     }
 
+    private static function identityMetrics(?int $appDbId, string $from, string $toExclusive, ?string $version = null): array
+    {
+        $ew = self::eventWhere($appDbId, $from, $toExclusive, $version);
+        $auth = (int) Database::value(
+            "SELECT COUNT(DISTINCT i.arion_user_id) FROM events e JOIN installations i ON i.id = e.installation_id WHERE {$ew['where']} AND i.arion_user_id IS NOT NULL",
+            $ew['params']
+        );
+        $anon = (int) Database::value(
+            "SELECT COUNT(DISTINCT e.installation_id) FROM events e LEFT JOIN installations i ON i.id = e.installation_id WHERE {$ew['where']} AND e.installation_id IS NOT NULL AND i.arion_user_id IS NULL",
+            $ew['params']
+        );
+        return ['authenticated_users' => $auth, 'anonymous_users' => $anon, 'ecosystem_users' => $auth];
+    }
+
     public static function series(?int $appDbId, string $from, string $to, ?string $version = null): array
     {
         $range = ['from' => $from, 'to' => $to, 'to_exclusive' => (new \DateTimeImmutable($to, new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d') . ' 00:00:00'];
@@ -137,6 +151,13 @@ final class AnalyticsService
         foreach ($installs as $r) {
             $inMap[$r['d']] = $r;
         }
+        $ewAuth = self::eventWhere($appDbId, $fromDt, $toEx, $version);
+        $authRows = Database::fetchAll(
+            "SELECT DATE(e.occurred_at) d, COUNT(DISTINCT i.arion_user_id) c FROM events e JOIN installations i ON i.id = e.installation_id
+             WHERE {$ewAuth['where']} AND i.arion_user_id IS NOT NULL GROUP BY DATE(e.occurred_at)",
+            $ewAuth['params']
+        );
+        $authMap = array_column($authRows, 'c', 'd');
         $out = [];
         foreach (AdService::dateList($from, $to) as $date) {
             $ev = $evMap[$date] ?? null;
@@ -145,6 +166,7 @@ final class AnalyticsService
                 'date' => $date,
                 'events' => (int) ($ev['c'] ?? 0),
                 'active_users' => (int) ($ev['users'] ?? 0),
+                'authenticated_users' => (int) ($authMap[$date] ?? 0),
                 'app_opens' => (int) ($ev['opens'] ?? 0),
                 'sessions' => (int) ($se['c'] ?? 0),
                 'avg_session_duration_seconds' => isset($se['avg_dur']) && $se['avg_dur'] !== null ? (int) round((float) $se['avg_dur']) : 0,
@@ -262,6 +284,8 @@ final class AnalyticsService
 
         $current = self::periodMetrics($appDbId, $fromDt, $toEx, $version);
         $previous = self::periodMetrics($appDbId, $prevFromDt, $prevToEx, $version);
+        $currentIdentity = self::identityMetrics($appDbId, $fromDt, $toEx, $version);
+        $previousIdentity = self::identityMetrics($appDbId, $prevFromDt, $prevToEx, $version);
         $series = self::series($appDbId, $range['from'], $range['to'], $version);
         $dauAvg = 0.0;
         if ($series !== []) {
@@ -363,15 +387,22 @@ final class AnalyticsService
             'SELECT application_id, COUNT(*) installs FROM installations WHERE first_seen_at >= ? AND first_seen_at < ? GROUP BY application_id',
             [$fromDt, $toEx]
         );
+        $authAll = Database::fetchAll(
+            'SELECT e.application_id, COUNT(DISTINCT i.arion_user_id) c FROM events e JOIN installations i ON i.id = e.installation_id
+             WHERE e.occurred_at >= ? AND e.occurred_at < ? AND i.arion_user_id IS NOT NULL GROUP BY e.application_id',
+            [$fromDt, $toEx]
+        );
         $evMap = array_column($evAll, null, 'application_id');
         $seMap = array_column($seAll, null, 'application_id');
         $inMap = array_column($inAll, null, 'application_id');
+        $authMap = array_column($authAll, 'c', 'application_id');
         $comparison = array_map(fn (array $a) => [
             'app_id' => $a['app_id'],
             'name' => $a['name'],
             'icon_url' => AppService::iconUrl($a),
             'events' => (int) ($evMap[$a['id']]['events'] ?? 0),
             'active_users' => (int) ($evMap[$a['id']]['users'] ?? 0),
+            'authenticated_users' => (int) ($authMap[$a['id']] ?? 0),
             'sessions' => (int) ($seMap[$a['id']]['sessions'] ?? 0),
             'new_installations' => (int) ($inMap[$a['id']]['installs'] ?? 0),
         ], $apps);
@@ -394,10 +425,14 @@ final class AnalyticsService
             'total_session_duration_seconds' => $current['total_session_duration_seconds'],
             'app_opens' => $current['app_opens'],
             'events_total' => $current['events_total'],
+            'authenticated_users' => $currentIdentity['authenticated_users'],
+            'anonymous_users' => $currentIdentity['anonymous_users'],
+            'ecosystem_users' => $currentIdentity['ecosystem_users'],
             'retention' => $retention['rates'],
         ];
         $deltas = [
             'active_users' => $delta($current['active_users'], $previous['active_users']),
+            'authenticated_users' => $delta($currentIdentity['authenticated_users'], $previousIdentity['authenticated_users']),
             'new_installations' => $delta($current['new_installations'], $previous['new_installations']),
             'sessions' => $delta($current['sessions'], $previous['sessions']),
             'avg_session_duration_seconds' => $delta($current['avg_session_duration_seconds'], $previous['avg_session_duration_seconds']),
@@ -416,7 +451,7 @@ final class AnalyticsService
             'filters' => ['app_id' => $appDbId, 'version' => $version, 'event_name' => $eventName],
             'metrics' => $metrics,
             'deltas' => $deltas,
-            'previous' => $previous,
+            'previous' => array_merge($previous, $previousIdentity),
             'series' => $series,
             'event_breakdown' => $eventBreakdown,
             'event_focus' => $eventFocus,
@@ -881,6 +916,8 @@ final class AnalyticsService
                 'sessions_today' => $todayMetrics['sessions'],
                 'new_installations_today' => $todayMetrics['new_installations'],
                 'app_opens_today' => $todayMetrics['app_opens'],
+                'usage_seconds_today' => (int) (Database::value('SELECT COALESCE(SUM(duration_seconds), 0) FROM sessions WHERE started_at >= UTC_DATE()') ?? 0),
+                'usage_seconds_7d' => (int) (Database::value('SELECT COALESCE(SUM(duration_seconds), 0) FROM sessions WHERE started_at >= ?', [$from7Dt]) ?? 0),
                 'api_availability' => $apiAvailability,
                 'api_requests_24h' => $apiTotal,
                 'api_avg_latency_ms_24h' => $api['avg_ms'] !== null ? round((float) $api['avg_ms'], 1) : 0.0,
@@ -890,6 +927,7 @@ final class AnalyticsService
             'ranking' => array_slice($appUsage, 0, 5),
             'recent_events' => $recentEventsOut,
             'recent_api_activity' => $recentApiOut,
+            'identity' => IdentityService::overviewStats(),
             'ad_performance' => [
                 'totals' => $adPerformance['totals'],
                 'series' => $adPerformance['series'],

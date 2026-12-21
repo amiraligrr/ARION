@@ -31,6 +31,14 @@ Fields maintained by ingestion:
 - `session_count` — number of session rows.
 - `last_active_date`.
 
+## Central ARION account link
+
+- Installations can optionally be linked to a central ARION end-user account via `installations.arion_user_id`. The link is set only by authenticated SDK identity flows (`POST /api/v1/sdk/identity/link` with a valid app-bound OAuth bearer token) or user-app connection flows; `POST /sdk/identity/unlink` clears it on logout.
+- Anonymous analytics remain fully functional without an account. Linked accounts enable authenticated vs anonymous analytics metrics, achievements/points evaluation on ingested events, and per-user activity in the ARION portal.
+- Legacy `ARION.identify(externalId)` stays app-scoped attribution only and never grants ARION account access.
+- Per-app isolation is preserved: user portal connected apps, achievements, points and support are shown only for the signed-in account and scoped by application where relevant; pairwise OAuth `sub` values prevent cross-app correlation by apps.
+- ARION user account lifecycle (registration, sessions, privacy, deletion) is documented in [`IDENTITY_AND_SSO.md`](IDENTITY_AND_SSO.md).
+
 ## Sessions
 
 The SDK automatically emits `session_start`, `app_open`, `session_end` and `app_close`.

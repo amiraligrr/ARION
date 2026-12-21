@@ -37,6 +37,12 @@ $uriPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?:
 $uriPath = preg_replace('#/+#', '/', $uriPath) ?: '/';
 $base = '/api/v1';
 
+// Root OIDC discovery alias: the site-root .htaccess rewrites /.well-known/openid-configuration
+// to the API front controller while Apache keeps the original REQUEST_URI.
+if ($uriPath === '/.well-known/openid-configuration') {
+    $uriPath = $base . '/.well-known/openid-configuration';
+}
+
 if ($uriPath === $base || str_starts_with($uriPath, $base . '/')) {
     $stripped = substr($uriPath, strlen($base));
     $_SERVER['REQUEST_URI'] = ($stripped === '' || $stripped === false ? '/' : $stripped);

@@ -57,7 +57,15 @@ internal class ArionHttp(
         return request("POST", root + path, body, extraHeaders)
     }
 
-    private fun request(method: String, url: String, body: String?, extraHeaders: Map<String, String>): HttpResult {
+    /** POST an application/x-www-form-urlencoded body (used by the OAuth token/revocation endpoints). */
+    fun postForm(path: String, fields: Map<String, String>, extraHeaders: Map<String, String> = emptyMap()): HttpResult {
+        val encoded = fields.entries.joinToString("&") { (k, v) ->
+            "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
+        }
+        return request("POST", root + path, encoded, extraHeaders, "application/x-www-form-urlencoded; charset=utf-8")
+    }
+
+    private fun request(method: String, url: String, body: String?, extraHeaders: Map<String, String>, contentType: String = "application/json; charset=utf-8"): HttpResult {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -72,7 +80,7 @@ internal class ArionHttp(
                 extraHeaders.forEach { (k, v) -> setRequestProperty(k, v) }
                 if (body != null) {
                     doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Content-Type", contentType)
                 }
             }
             if (body != null) {

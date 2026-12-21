@@ -12,7 +12,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.amiraligrr.arion.ARION
+import com.amiraligrr.arion.ARIONIdentity
 import com.amiraligrr.arion.ArionAd
+import com.amiraligrr.arion.ArionCallback
+import com.amiraligrr.arion.ArionException
+import com.amiraligrr.arion.ArionUser
 import com.amiraligrr.arion.branding.ARIONBrandingView
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -30,6 +34,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ARIONIdentity.handleRedirect(intent)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(28), dp(20), dp(28))
@@ -51,6 +56,52 @@ class MainActivity : Activity() {
         root.addView(button("Identify user-12345") { ARION.identify("user-12345") })
         root.addView(button("Report handled exception") { ARION.reportError(IllegalStateException("Sample handled exception"), mapOf("screen" to "sample")) })
         root.addView(button("Flush queued events") { ARION.flush(); appendLog("flush() requested") })
+
+        root.addView(sectionLabel("Login with ARION"))
+        root.addView(button("Sign in with ARION") {
+            ARIONIdentity.login(this, object : ArionCallback<ArionUser>() {
+                override fun onSuccess(user: ArionUser) {
+                    appendLog("signed in: ${user.displayName ?: user.username ?: user.subject} (subject=${user.subject.take(14)}…)")
+                }
+
+                override fun onError(error: ArionException) {
+                    appendLog("login error: ${error.code ?: "error"} — ${error.message}")
+                }
+            })
+        })
+        root.addView(button("Show signed-in user") {
+            val user = ARIONIdentity.currentUser()
+            if (ARIONIdentity.isSignedIn() && user != null) {
+                appendLog("user=${user.displayName ?: user.username ?: "—"} userId=${user.userId ?: "—"} phoneVerified=${user.phoneVerified}")
+            } else {
+                appendLog("not signed in with ARION")
+            }
+        })
+        root.addView(button("Load achievements") {
+            ARIONIdentity.getAchievements { result ->
+                result.onSuccess { list ->
+                    val unlocked = list.count { it.unlocked }
+                    appendLog("achievements: $unlocked/${list.size} unlocked — ${list.take(3).joinToString(", ") { it.name }}")
+                }.onFailure { appendLog("achievements failed: ${it.message}") }
+            }
+        })
+        root.addView(button("Load points") {
+            ARIONIdentity.getPoints { result ->
+                result.onSuccess { points -> appendLog("points balance=${points.balance} earned=${points.lifetimeEarned}") }
+                    .onFailure { appendLog("points failed: ${it.message}") }
+            }
+        })
+        root.addView(button("Submit sample support ticket") {
+            ARIONIdentity.submitSupportTicket("Sample app ticket", "Submitted from the ARION Sample app.", "normal") { result ->
+                result.onSuccess { ticket -> appendLog("ticket ${ticket.ticketNo} (${ticket.status}) created id=${ticket.id}") }
+                    .onFailure { appendLog("ticket failed: ${it.message}") }
+            }
+        })
+        root.addView(button("Sign out of ARION") {
+            ARIONIdentity.logout { result ->
+                appendLog(if (result.isSuccess) "signed out + installation unlinked" else "logout failed: ${result.exceptionOrNull()?.message}")
+            }
+        })
 
         root.addView(sectionLabel("Dynamic records"))
         root.addView(button("Record wheel_spin") {
@@ -141,13 +192,23 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!ARIONIdentity.handleRedirect(intent)) {
+            appendLog("unhandled intent: ${intent.data ?: intent.action}")
+        }
+    }
+
     private fun refreshStatus() {
         statusView.text = buildString {
             append("initialized=${ARION.isInitialized()} · connected=${ARION.isConnected()}\n")
             append("installation=${ARION.installationId()}\n")
             append("session=${ARION.sessionId() ?: "—"}\n")
             append("baseUrl=${BuildConfig.ARION_BASE_URL}\n")
-            append("modules=${ARION.modules().filterValues { it }.keys.joinToString(",")}")
+            append("modules=${ARION.modules().filterValues { it }.keys.joinToString(",")}\n")
+            val current = ARIONIdentity.currentUser()
+            append("identity=${if (ARIONIdentity.isSignedIn() && current != null) (current.displayName ?: current.username ?: current.subject) else "signed out"}")
         }
     }
 

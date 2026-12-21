@@ -99,7 +99,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           subtitle: `${app.package_name} · ${app.app_id}`,
           icon: Smartphone,
           iconUrl: app.icon_url,
-          href: `/apps/detail/?id=${app.app_id}`,
+          href: `/owner/apps/detail/?id=${app.app_id}`,
         });
       }
       for (const schema of results.schemas) {
@@ -109,7 +109,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           title: schema.name,
           subtitle: `${schema.app_name} · ${schema.records_count} ${lang === "fa" ? "رکورد" : "records"}`,
           icon: Database,
-          href: `/dynamic-data/?tab=schemas&schema=${schema.id}&app=${schema.app_id}`,
+          href: `/owner/dynamic-data/?tab=schemas&schema=${schema.id}&app=${schema.app_id}`,
         });
       }
       for (const c of results.campaigns) {
@@ -119,7 +119,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           title: c.name,
           subtitle: c.title,
           icon: Megaphone,
-          href: `/ads/?campaign=${c.id}`,
+          href: `/owner/ads/?campaign=${c.id}`,
         });
       }
     }
@@ -159,12 +159,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   let lastGroup = "";
   const quickIcons: Record<string, typeof Search> = {
-    "/": LayoutDashboard,
-    "/apps/": Smartphone,
-    "/analytics/": BarChart3,
-    "/dynamic-data/": Database,
-    "/docs/": FileText,
-    "/ads/": Megaphone,
+    "/owner/": LayoutDashboard,
+    "/owner/apps/": Smartphone,
+    "/owner/analytics/": BarChart3,
+    "/owner/dynamic-data/": Database,
+    "/owner/docs/": FileText,
+    "/owner/ads/": Megaphone,
   };
 
   return (

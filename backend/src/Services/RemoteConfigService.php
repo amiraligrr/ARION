@@ -42,6 +42,7 @@ final class RemoteConfigService
             'min_sdk_version' => ['value' => '1.0.0', 'type' => 'string', 'description' => 'Minimum supported ARION Android SDK version.'],
             'refresh_interval_seconds' => ['value' => 900, 'type' => 'integer', 'description' => 'How often the SDK refreshes remote config in the background.'],
             'error_reporting_enabled' => ['value' => true, 'type' => 'boolean', 'description' => 'Allow the SDK to report handled exceptions.'],
+            'identity_login_enabled' => ['value' => true, 'type' => 'boolean', 'description' => 'Show the Login with ARION option in the connected application.'],
         ];
     }
 
@@ -110,6 +111,7 @@ final class RemoteConfigService
             case 'ads_enabled':
             case 'our_apps_enabled':
             case 'error_reporting_enabled':
+            case 'identity_login_enabled':
                 if (!is_bool($value)) {
                     throw ApiException::validation(['value' => ["{$key} must be a boolean."]]);
                 }

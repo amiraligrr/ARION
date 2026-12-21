@@ -19,8 +19,9 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const { t } = useI18n();
   const pathname = usePathname();
 
-  const groups: Array<{ key: "control" | "ecosystem" | "platform"; labelKey: "nav.section.control" | "nav.section.ecosystem" | "nav.section.platform" }> = [
+  const groups: Array<{ key: "control" | "identity" | "ecosystem" | "platform"; labelKey: "nav.section.control" | "nav.section.identity" | "nav.section.ecosystem" | "nav.section.platform" }> = [
     { key: "control", labelKey: "nav.section.control" },
+    { key: "identity", labelKey: "nav.section.identity" },
     { key: "ecosystem", labelKey: "nav.section.ecosystem" },
     { key: "platform", labelKey: "nav.section.platform" },
   ];
@@ -28,7 +29,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const content = (mobile: boolean) => (
     <div className="flex h-full flex-col">
       <div className={cn("flex items-center gap-2 px-4 pb-3 pt-5", collapsed && !mobile ? "justify-center px-2" : "justify-between")}>
-        <Link href="/" onClick={mobile ? onCloseMobile : undefined} className="min-w-0">
+        <Link href="/owner/" onClick={mobile ? onCloseMobile : undefined} className="min-w-0">
           <ArionLogo size={collapsed && !mobile ? 34 : 36} showWordmark={mobile || !collapsed} subtitle={t("nav.ecosystem")} />
         </Link>
         {mobile ? (

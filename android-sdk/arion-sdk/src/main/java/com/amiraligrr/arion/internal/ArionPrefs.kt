@@ -50,6 +50,41 @@ internal class ArionPrefs(context: Context) {
         get() = sp.getLong(KEY_LAST_CONNECT, 0L)
         set(value) = sp.edit().putLong(KEY_LAST_CONNECT, value).apply()
 
+    // ── ARION Identity (OAuth 2.0 public client) ──
+    var oauthConfigJson: String?
+        get() = sp.getString(KEY_OAUTH_CONFIG, null)
+        set(value) = sp.edit().putString(KEY_OAUTH_CONFIG, value).apply()
+
+    var oauthAccessToken: String?
+        get() = sp.getString(KEY_OAUTH_ACCESS, null)
+        set(value) = sp.edit().putString(KEY_OAUTH_ACCESS, value).apply()
+
+    var oauthRefreshToken: String?
+        get() = sp.getString(KEY_OAUTH_REFRESH, null)
+        set(value) = sp.edit().putString(KEY_OAUTH_REFRESH, value).apply()
+
+    var oauthAccessExpiresAtMs: Long
+        get() = sp.getLong(KEY_OAUTH_EXPIRES, 0L)
+        set(value) = sp.edit().putLong(KEY_OAUTH_EXPIRES, value).apply()
+
+    var oauthIdToken: String?
+        get() = sp.getString(KEY_OAUTH_ID_TOKEN, null)
+        set(value) = sp.edit().putString(KEY_OAUTH_ID_TOKEN, value).apply()
+
+    var oauthUserJson: String?
+        get() = sp.getString(KEY_OAUTH_USER, null)
+        set(value) = sp.edit().putString(KEY_OAUTH_USER, value).apply()
+
+    fun clearOAuthSession() {
+        sp.edit()
+            .remove(KEY_OAUTH_ACCESS)
+            .remove(KEY_OAUTH_REFRESH)
+            .remove(KEY_OAUTH_EXPIRES)
+            .remove(KEY_OAUTH_ID_TOKEN)
+            .remove(KEY_OAUTH_USER)
+            .apply()
+    }
+
     private companion object {
         const val KEY_INSTALLATION = "installation_id"
         const val KEY_SESSION_ID = "session_id"
@@ -60,5 +95,11 @@ internal class ArionPrefs(context: Context) {
         const val KEY_CONFIG_ETAG = "config_etag"
         const val KEY_APPS_CACHE = "apps_cache_json"
         const val KEY_LAST_CONNECT = "last_connect_at"
+        const val KEY_OAUTH_CONFIG = "oauth_config_json"
+        const val KEY_OAUTH_ACCESS = "oauth_access_token"
+        const val KEY_OAUTH_REFRESH = "oauth_refresh_token"
+        const val KEY_OAUTH_EXPIRES = "oauth_expires_at_ms"
+        const val KEY_OAUTH_ID_TOKEN = "oauth_id_token"
+        const val KEY_OAUTH_USER = "oauth_user_json"
     }
 }

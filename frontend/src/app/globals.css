@@ -1,55 +1,80 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   ARION Design System v1.0
+   Tokens → glass surfaces → controls → data display.
+   Dark is the canonical brand theme; light is a first-class alternate.
+   ========================================================================== */
 :root,
 [data-theme="dark"] {
-  --bg: #060917;
-  --bg-2: #0a0f24;
-  --panel: rgba(17, 23, 51, 0.82);
-  --panel-2: rgba(11, 16, 38, 0.92);
-  --panel-solid: #101632;
-  --line: rgba(139, 124, 246, 0.15);
-  --line-strong: rgba(139, 124, 246, 0.32);
-  --fg: #eef0ff;
-  --muted: #929bc4;
-  --faint: #6b7399;
-  --accent: #8b5cf6;
-  --accent-2: #a855f7;
+  /* Core palette */
+  --arion-ink-950: #050816;
+  --arion-ink-900: #070c1f;
+  --arion-ink-800: #0b1230;
+  --arion-ink-700: #111a3d;
+  --arion-violet-300: #c4b5fd;
+  --arion-violet-400: #a78bfa;
+  --arion-violet-500: #8b5cf6;
+  --arion-violet-600: #7c3aed;
+  --arion-fuchsia-400: #e879f9;
+  --arion-cyan-400: #38bdf8;
+  --arion-emerald-400: #34d399;
+  --arion-amber-400: #fbbf24;
+  --arion-rose-400: #fb7185;
+
+  /* Semantic aliases (used by every component) */
+  --bg: var(--arion-ink-950);
+  --bg-2: var(--arion-ink-900);
+  --panel: rgba(15, 23, 52, 0.72);
+  --panel-2: rgba(8, 13, 32, 0.9);
+  --panel-solid: #0d1430;
+  --line: rgba(148, 163, 255, 0.14);
+  --line-strong: rgba(148, 163, 255, 0.3);
+  --fg: #eef2ff;
+  --muted: #99a4cd;
+  --faint: #6c779f;
+  --accent: var(--arion-violet-500);
+  --accent-2: #d946ef;
   --accent-3: #6366f1;
-  --cyan: #38bdf8;
-  --ok: #34d399;
-  --warn: #fbbf24;
+  --cyan: var(--arion-cyan-400);
+  --ok: var(--arion-emerald-400);
+  --warn: var(--arion-amber-400);
   --bad: #f87171;
-  --shadow-panel: 0 22px 50px -28px rgba(0, 0, 0, 0.75);
+  --shadow-panel: 0 24px 60px -32px rgba(0, 0, 0, 0.82);
+  --shadow-glow: 0 18px 50px -24px rgba(139, 92, 246, 0.55);
   --hover: rgba(255, 255, 255, 0.045);
-  --input-bg: rgba(6, 10, 26, 0.65);
+  --input-bg: rgba(5, 9, 24, 0.62);
+  --glass-highlight: rgba(255, 255, 255, 0.055);
+  --grid-line: rgba(139, 124, 246, 0.075);
   --app-font: "Inter Variable", "Vazirmatn Variable", ui-sans-serif, system-ui, sans-serif;
-  --grid-line: rgba(139, 124, 246, 0.08);
   color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --bg: #f3f4fb;
-  --bg-2: #e9ebfa;
-  --panel: rgba(255, 255, 255, 0.9);
-  --panel-2: rgba(248, 249, 255, 0.95);
+  --bg: #f4f5fc;
+  --bg-2: #eaedfb;
+  --panel: rgba(255, 255, 255, 0.82);
+  --panel-2: rgba(248, 249, 255, 0.94);
   --panel-solid: #ffffff;
-  --line: rgba(79, 70, 229, 0.14);
-  --line-strong: rgba(79, 70, 229, 0.3);
-  --fg: #15182f;
-  --muted: #5b6288;
-  --faint: #7c84a8;
+  --line: rgba(79, 70, 229, 0.13);
+  --line-strong: rgba(79, 70, 229, 0.28);
+  --fg: #14172e;
+  --muted: #565d85;
+  --faint: #7a82a6;
   --accent: #7c3aed;
-  --accent-2: #9333ea;
+  --accent-2: #c026d3;
   --accent-3: #4f46e5;
   --cyan: #0284c7;
   --ok: #059669;
   --warn: #d97706;
   --bad: #dc2626;
-  --shadow-panel: 0 18px 45px -30px rgba(49, 46, 129, 0.35);
-  --hover: rgba(79, 70, 229, 0.06);
-  --input-bg: rgba(255, 255, 255, 0.85);
+  --shadow-panel: 0 20px 50px -32px rgba(49, 46, 129, 0.32);
+  --shadow-glow: 0 18px 44px -26px rgba(124, 58, 237, 0.35);
+  --hover: rgba(79, 70, 229, 0.055);
+  --input-bg: rgba(255, 255, 255, 0.86);
+  --glass-highlight: rgba(255, 255, 255, 0.75);
+  --grid-line: rgba(79, 70, 229, 0.065);
   --app-font: "Inter Variable", "Vazirmatn Variable", ui-sans-serif, system-ui, sans-serif;
-  --grid-line: rgba(79, 70, 229, 0.07);
   color-scheme: light;
 }
 
@@ -93,6 +118,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 [dir="rtl"] body {
@@ -111,9 +137,9 @@ body {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(900px 520px at 12% -8%, rgba(124, 58, 237, 0.22), transparent 62%),
-    radial-gradient(760px 480px at 92% 4%, rgba(56, 189, 248, 0.1), transparent 60%),
-    radial-gradient(900px 620px at 55% 110%, rgba(168, 85, 247, 0.12), transparent 65%),
+    radial-gradient(1000px 560px at 8% -12%, rgba(124, 58, 237, 0.26), transparent 62%),
+    radial-gradient(820px 520px at 94% 2%, rgba(56, 189, 248, 0.12), transparent 60%),
+    radial-gradient(940px 660px at 55% 112%, rgba(217, 70, 239, 0.13), transparent 66%),
     linear-gradient(180deg, var(--bg-2) 0%, var(--bg) 46%);
 }
 
@@ -154,12 +180,76 @@ body {
 }
 
 @layer components {
+  /* DS v1.0 glass surface primitive (also used by .panel) */
+  .ds-glass,
   .panel {
-    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    background:
+      radial-gradient(120% 120% at 0% 0%, var(--glass-highlight), transparent 42%),
+      linear-gradient(180deg, var(--panel), var(--panel-2));
     border: 1px solid var(--line);
     border-radius: 1.25rem;
-    box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(16px);
+    box-shadow: var(--shadow-panel), inset 0 1px 0 var(--glass-highlight);
+    backdrop-filter: blur(18px) saturate(135%);
+  }
+  .ds-glass-soft {
+    background: color-mix(in srgb, var(--panel) 62%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    backdrop-filter: blur(14px) saturate(125%);
+  }
+  .ds-glass-strong {
+    background:
+      radial-gradient(120% 130% at 0% 0%, var(--glass-highlight), transparent 40%),
+      linear-gradient(180deg, var(--panel), var(--panel-solid));
+    border: 1px solid var(--line-strong);
+    border-radius: 1.5rem;
+    box-shadow: var(--shadow-panel), var(--shadow-glow), inset 0 1px 0 var(--glass-highlight);
+    backdrop-filter: blur(22px) saturate(140%);
+  }
+  .ds-glass-hover {
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+  .ds-glass-hover:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-panel), var(--shadow-glow), inset 0 1px 0 var(--glass-highlight);
+  }
+  .ds-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel-solid) 55%, transparent);
+    font-size: 0.7rem;
+    font-weight: 560;
+    color: var(--muted);
+    backdrop-filter: blur(10px);
+  }
+  .ds-gradient-border {
+    position: relative;
+    border-radius: 1.4rem;
+    background: linear-gradient(140deg, rgba(139, 92, 246, 0.65), rgba(56, 189, 248, 0.28) 45%, rgba(217, 70, 239, 0.45));
+    padding: 1px;
+  }
+  .ds-gradient-border > * {
+    border-radius: 1.34rem;
+    background: var(--panel-solid);
+  }
+  .ds-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 650;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .ds-public-grid {
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 75% 70% at 50% 20%, #000 20%, transparent 78%);
   }
 
   .panel-soft {
@@ -645,6 +735,54 @@ body {
   }
 }
 
+/* ───────────────────────────── DS v1.0 extras ───────────────────────────── */
+.ds-hero-title {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+[dir="rtl"] .ds-hero-title {
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.ds-nav-link {
+  font-size: 0.82rem;
+  font-weight: 520;
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+.ds-nav-link:hover {
+  color: var(--fg);
+}
+.ds-ring-accent {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ds-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ds-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+.portal-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.glass-highlight-text {
+  background: linear-gradient(105deg, #f5f3ff 0%, #c4b5fd 32%, #67e8f9 68%, #f0abfc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+[data-theme="light"] .glass-highlight-text {
+  background: linear-gradient(105deg, #3b0764 0%, #6d28d9 36%, #0369a1 72%, #a21caf 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ds-shimmer-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--cyan) 45%, transparent), transparent);
+}
 @keyframes fade-in {
   from {
     opacity: 0;
