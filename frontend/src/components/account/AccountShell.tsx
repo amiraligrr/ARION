@@ -43,7 +43,7 @@ export function AccountShell({
   ];
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="user-skin relative flex min-h-screen flex-col">
       <div className="app-bg" />
       <div className="relative z-10 mx-auto grid w-full max-w-[1280px] flex-1 items-stretch gap-0 px-4 py-6 sm:px-6 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:px-8 lg:py-10">
         {/* Brand / editorial side */}

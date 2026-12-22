@@ -14,7 +14,7 @@ A private, single-owner platform **and connected account layer** for the Android
 [![Platform](https://img.shields.io/badge/platform-private%20ecosystem-6366f1?style=flat-square)](#ownership-model)
 [![Backend](https://img.shields.io/badge/backend-PHP%208.3%2B%20%C2%B7%20MariaDB-38bdf8?style=flat-square)](#architecture)
 [![Identity](https://img.shields.io/badge/identity-OAuth%202.0%20%2B%20OIDC%20PKCE-a855f7?style=flat-square)](#identity--login-with-arion)
-[![Dashboard](https://img.shields.io/badge/dashboard-Next.js%20%C2%B7%20Design%20System%20v1.1-a855f7?style=flat-square)](#architecture)
+[![Dashboard](https://img.shields.io/badge/dashboard-Next.js%20%C2%B7%20Design%20System%20v1.2-a855f7?style=flat-square)](#architecture)
 [![SDK](https://img.shields.io/badge/SDK-Kotlin%20%C2%B7%20Android-34d399?style=flat-square)](#android-sdk)
 
 </div>
@@ -128,7 +128,7 @@ See [`branding/BRANDING.md`](branding/BRANDING.md) for the complete visual ident
 | Layer | Technology |
 | --- | --- |
 | Public site, portal & owner console | Next.js (App Router) · React · TypeScript · Tailwind CSS v4 · Recharts · Lucide icons · react-markdown |
-| Design system | **ARION Design System v1.1 (Signal / Editorial)** — obsidian & bone tokens, hairline grid, restrained violet accent, pre-paint theme/language script, EN/FA RTL/LTR, dark/light/system |
+| Design system | **Hybrid v1.2** — owner/admin console keeps classic ARION v1.0 deep-navy/violet glass styling; public landing, account pages and user portal use a new aurora-glass Gen-Z skin (floating glass surfaces, gradient buttons, vibrant pills, light/dark themes, EN/FA RTL/LTR, pre-paint theme/language script) |
 | Delivery | Server mode for local development; **static export** (`out/`) for PHP + SQL shared hosting — talks to the API on the same origin |
 | Backend | PHP 8.3+ (tested on PHP 8.3 and 8.5) · modular MVC-style architecture · no framework or Composer runtime dependency needed |
 | Database | MariaDB 10.3+ / MySQL 8+ (tested on MariaDB 10.3.39 and MariaDB 10.11) · PDO with native prepared statements |
@@ -237,7 +237,7 @@ The new central ecosystem layer with three strict boundaries described above.
 
 - **Central ARION accounts** (`arion_users`): unique phone number in E.164 format, unique lowercase username, first/last name, display name, avatar, city, gender, Argon2id password hash, status (`active`, `suspended`, `pending_deletion`), privacy preferences, points balance.
 - **Phone verification / OTP**: `POST /account/lookup`, `/account/otp/request`, `/account/otp/verify` with hashed 6-digit codes, expiry, resend cooldown, per-phone/per-IP hourly limits, max attempts and single-use verification tokens. Registration (`POST /account/register`) and password reset (`POST /account/password/reset`) require a valid verification token.
-- **SMS adapter**: MeliPayamak (`MELIPAYAMAK_API_KEY` console API or `MELIPAYAMAK_USERNAME`/`MELIPAYAMAK_PASSWORD` + `MELIPAYAMAK_FROM`). When credentials are missing, production OTP requests return `503 sms_not_configured` — production **never simulates SMS**. A development/test-only `log` provider (`ARION_SMS_PROVIDER=log`) is rejected when `ARION_ENV=production`.
+- **SMS adapter**: MeliPayamak (`MELIPAYAMAK_API_KEY` console API or `MELIPAYAMAK_USERNAME`/`MELIPAYAMAK_PASSWORD` + `MELIPAYAMAK_FROM`). When credentials are missing, production OTP requests return `503 sms_not_configured` — production **never simulates SMS**. `SMS_DRIVER` is accepted as an alias when `ARION_SMS_PROVIDER` is unset. A development/test-only `log` provider is rejected when `ARION_ENV=production`. In the production deployment, MeliPayamak credentials are stored only in the server `.env` (`provider=melipayamak`, `configured=true`); production never simulates SMS.
 - **User sessions**: `arion_user_session` HttpOnly cookie, hashed session tokens, per-session CSRF token, session list/revoke, password change (revokes other sessions), password reset (revokes all sessions and OAuth tokens).
 - **OAuth 2.0 / OpenID Connect provider** under `/api/v1/oauth/*` and discovery at `/.well-known/openid-configuration` (also rewritten at the site root):
   - Authorization Code + **PKCE S256 only** (implicit/plain rejected)
@@ -603,9 +603,9 @@ Full guide: [`docs/deployment.md`](docs/deployment.md) · Backup/restore: [`docs
 
 ## Dashboard & frontend experience
 
-- **ARION Design System v1.1 — Signal / Editorial**: obsidian & bone semantic tokens, hairline grid, flat bordered surfaces, numbered editorial sections, one restrained violet accent and a warm-paper light theme. Glowing orbs, neon gradients and glassmorphism were removed; pre-paint theme/language script prevents flashing.
+- **Hybrid design system (v1.2)**: the **owner/admin console** keeps the classic ARION v1.0 deep-navy/violet glass styling (restored as before). The **user-facing surfaces** — public landing, account/auth pages and the user portal — use a new aurora-glass Gen-Z skin: animated aurora background, frosted glass cards (`backdrop-filter`), vibrant violet→pink→cyan gradient buttons/headlines, pill chips, rounded icon controls, dark/light themes and pre-paint theme/language script. Both share EN/FA and RTL/LTR support.
 - **Three connected surfaces**:
-  - **Public landing `/`** — consumer-focused overview: “One account for every app covered by ARION”, live published app catalog from `/public/apps`, account benefits, how it works and sign-in/create-account CTAs. No developer section, code or technical endpoints; official attribution appears once in the footer. Full SEO metadata, Open Graph/Twitter image, JSON-LD, sitemap, robots and web manifest included.
+  - **Public landing `/`** — aurora-glass consumer overview: “One account for every app covered by ARION”, live published app catalog from `/public/apps`, glass benefit/step cards, how-it-works section and gradient CTAs. No developer section, code or technical endpoints; official attribution appears once in the footer. Full SEO metadata, Open Graph/Twitter image, JSON-LD, sitemap, robots and web manifest included.
   - **ARION User Portal `/portal/*`** — 9 sections: Overview · Connected apps · Activity · Achievements · Points · Leaderboard · Support · Profile & privacy · Security; desktop sidebar + mobile bottom navigation; EN/FA, RTL/LTR, dark/light/system.
   - **Owner Console `/owner/*`** — all existing pages upgraded plus **ARION Accounts**, **SSO & OAuth**, **Consents**, **Gamification** (achievements, point rules, ledger, adjustments, leaderboard, snapshots) and **Support Center**; overview includes ecosystem identity metrics; notification links point to the new routes.
 - **Account flows `/account/*`** — multi-step registration with phone lookup + OTP + verification + profile + password + privacy, login with return-to-OAuth handling, forgot password with OTP, and OAuth consent screen showing exact app + scope descriptions.
@@ -632,7 +632,7 @@ See [`.env.example`](.env.example) for the full template. Never commit a real `.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | yes | Database connection |
 | `ARION_OWNER_USERNAME`, `ARION_OWNER_PASSWORD`, `ARION_OWNER_NAME`, `ARION_OWNER_EMAIL` | bootstrap | Single owner account seed (password is stored only as Argon2id hash) |
 | `ARION_UPLOAD_PATH`, `ARION_BACKUP_PATH`, `ARION_DOCS_PATH`, `ARION_SUPPORT_PATH` | no | Filesystem locations for uploads, backups, documentation, private support attachments |
-| `ARION_SMS_PROVIDER` | no | `melipayamak` (default/production) or `log` (development only; rejected in production) |
+| `ARION_SMS_PROVIDER` / `SMS_DRIVER` | no | `melipayamak` (default/production) or `log` (development only; rejected in production). `SMS_DRIVER` is accepted as an alias when `ARION_SMS_PROVIDER` is unset. |
 | `MELIPAYAMAK_API_KEY` | production SMS | MeliPayamak console API key (preferred) |
 | `MELIPAYAMAK_USERNAME`, `MELIPAYAMAK_PASSWORD` | production SMS (alternative) | MeliPayamak web-service credentials |
 | `MELIPAYAMAK_FROM` | with API key | MeliPayamak sender number |
@@ -663,11 +663,11 @@ Status of verification is recorded in [`docs/testing.md`](docs/testing.md). Only
 | Original platform (89 routes): owner auth, apps, analytics, ingestion, dynamic records, schema engine, internal ads, catalog, remote config, health, logs, settings, backups, jobs, AI instructions | **Implemented & preserved** — existing smoke/security suite passes locally; upgrade is additive |
 | Central ARION accounts, SMS adapter, OAuth 2.0/OIDC PKCE, consents, token rotation/reuse detection, JWKS, pairwise subjects | **Implemented** — local e2e suite (`tests/identity_oauth_test.py`) passes 125/125 checks with dev log SMS provider |
 | Gamification (achievements, point rules, ledger, opt-in leaderboard, snapshots) & Central Support (tickets, messages, private attachments) | **Implemented** — covered by the identity/OAuth e2e suite and owner console pages |
-| Frontend: Signal / Editorial design system, consumer landing (no developer section), SEO, `/account/*`, `/portal/*`, `/owner/*` + 5 new owner sections | **Implemented & verified** — strict TypeScript passes, static export builds 37 HTML pages; 34-check Playwright verification passes after the editorial redesign (EN/FA landing copy, footer-only official attribution, no transliterated nickname, no developer/technical section, SEO metadata/JSON-LD/OG assets, registration → portal flow, portal/owner route crawl, noindex owner routes, zero runtime errors); live owner routes verified |
+| Frontend: hybrid v1.2 UI (classic admin console + aurora-glass Gen-Z user surfaces), consumer landing (no developer section), SEO, `/account/*`, `/portal/*`, `/owner/*` + 5 new owner sections | **Implemented & verified** — strict TypeScript passes, static export builds 37 HTML pages; 36-check Playwright verification passes (glass card/backdrop styling, header icon controls visible, admin classic styling without user-skin, EN/FA landing copy, footer-only branding, no developer/technical copy, SEO metadata/JSON-LD/OG assets, registration → portal, portal/owner route crawl, noindex owner routes, zero runtime errors); live production check 9/9 |
 | Android SDK: existing core modules + `ARIONIdentity`, sample app browser redirect, new unit tests | **Implemented & verified** — 13/13 unit tests pass (incl. PKCE RFC vector, URL/redirect parsing, models); `arion-sdk` AAR and sample APK assemble with `launchMode=singleTask` + redirect intent-filter + identity UI; on-device Login with ARION requires real user OTP (production SMS credentials pending) |
 | Documentation set + OpenAPI | **Updated & verified** — new `IDENTITY_AND_SSO.md`, `SDK_DOCUMENTATION.md`, `SECURITY.md`, `ARCHITECTURE.md`; OpenAPI 163 operations ↔ 163 routes in sync; all 29 catalog docs exist |
 | Shared-host production deployment | **Upgraded & verified** — pre-upgrade backup created/downloaded; migrations `007`/`008` applied; production smoke suite **106/106**; owner login + overview/identity ecosystem panel, OIDC discovery 200, JWKS, docs, `backend/.env` + storage 403; production OTP returns `503 sms_not_configured` as intended without credentials; post-redesign live Playwright check 18/18 (landing copy EN/FA, footer-only branding, SEO/OG/sitemap/robots, owner routes) |
-| Real MeliPayamak SMS delivery | **Requires owner-supplied credentials in production `.env`** — until then production OTP requests return `503 sms_not_configured` by design |
+| Real MeliPayamak SMS delivery | **Configured in production** — owner-supplied credentials stored only in server `.env` (`provider=melipayamak`, `configured=true`); production never simulates SMS. No test SMS was sent during deployment. |
 | Shared-host cron (retention, backups, leaderboard snapshots) | **Requires one-time configuration in the hosting panel** |
 
 ---

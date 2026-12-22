@@ -50,7 +50,7 @@ Table `arion_users`:
 - Codes are 6 digits, stored as HMAC-SHA256 (`ARION_APP_KEY`) with phone/purpose context, never plaintext.
 - Limits from settings (`identity.*`): TTL (default 5 min), resend cooldown (60 s), max per hour per phone (5), max per hour per IP (`3 × max_per_hour`), max wrong attempts (5).
 - Expired/consumed codes are cleaned by the retention job.
-- Provider selection via `ARION_SMS_PROVIDER`:
+- Provider selection via `ARION_SMS_PROVIDER` (or `SMS_DRIVER` alias):
   - `melipayamak` (default, intended for production): requires `MELIPAYAMAK_API_KEY` + `MELIPAYAMAK_FROM`, or `MELIPAYAMAK_USERNAME` + `MELIPAYAMAK_PASSWORD` (`MELIPAYAMAK_FROM` used when given). The adapter calls MeliPayamak's console/web-service SMS endpoints over HTTPS.
   - `log` (development/testing only): writes the OTP to `backend/storage/logs/sms.log` and returns `debug_code` from the API. If `ARION_ENV=production`, the log provider is treated as not configured and rejected.
 - **Production never simulates SMS.** With no real credentials configured, OTP requests return `503 sms_not_configured`. Provide credentials in the server `.env` to enable real delivery; no code change is required.

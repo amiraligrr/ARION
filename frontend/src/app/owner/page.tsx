@@ -157,21 +157,43 @@ export default function OverviewPage() {
     <AppShell>
       <div className="space-y-5">
         {/* Welcome banner */}
-        <section className="panel relative overflow-hidden px-5 py-6 sm:px-7 sm:py-7">
-          <div className="ds-public-grid pointer-events-none absolute inset-0 opacity-70" />
+        <section className="relative overflow-hidden rounded-[1.6rem] border border-linestrong bg-gradient-to-br from-[#1a1454] via-[#12103a] to-[#0b1030] px-5 py-6 shadow-[0_30px_70px_-35px_rgba(99,102,241,0.75)] sm:px-8 sm:py-7">
+          <div className="pointer-events-none absolute inset-0 opacity-80">
+            <div className="absolute -end-24 -top-28 h-80 w-80 rounded-full bg-fuchsia-600/25 blur-3xl" />
+            <div className="absolute start-1/3 top-1/2 h-56 w-56 rounded-full bg-indigo-500/25 blur-3xl" />
+            <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="wave1" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#a855f7" stopOpacity="0.0" />
+                  <stop offset="45%" stopColor="#a855f7" stopOpacity="0.55" />
+                  <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.15" />
+                </linearGradient>
+                <linearGradient id="wave2" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#6366f1" stopOpacity="0.0" />
+                  <stop offset="55%" stopColor="#818cf8" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="#c084fc" stopOpacity="0.05" />
+                </linearGradient>
+              </defs>
+              <path d="M0 190 C 180 80, 320 240, 520 150 S 860 40, 1200 160" fill="none" stroke="url(#wave1)" strokeWidth="2" />
+              <path d="M0 215 C 220 130, 360 260, 600 180 S 900 100, 1200 205" fill="none" stroke="url(#wave2)" strokeWidth="1.5" />
+              <path d="M0 240 C 260 180, 450 260, 700 205 S 980 160, 1200 235" fill="none" stroke="url(#wave1)" strokeWidth="1" opacity="0.5" />
+            </svg>
+          </div>
+
           <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
-              <div className="hidden shrink-0 rounded-xl border border-line bg-input p-2 sm:block">
+              <div className="hidden shrink-0 rounded-2xl border border-white/10 bg-white/5 p-2.5 backdrop-blur sm:block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/arion-logo-128.png" alt="ARION" className="h-12 w-12 rounded-lg object-cover" />
+                <img src="/brand/arion-logo-128.png" alt="ARION" className="h-14 w-14 rounded-xl object-cover" />
               </div>
               <div>
-                <div className="ds-kicker-row">{tx("ARION · Control center", "ARION · مرکز کنترل")}</div>
-                <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-fg sm:text-[1.75rem]">
+                <div className="mb-1 text-[0.64rem] font-semibold uppercase tracking-[0.24em] text-violet-300/80">{tx("ARION · Control center", "ARION · مرکز کنترل")}</div>
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[1.75rem]">
                   {t("overview.greeting", { name: user?.name ?? tx("Owner", "مالک") })}
+                  <span className="ms-2 inline-block">👋</span>
                 </h1>
-                <p className="mt-1.5 text-sm text-muted">{t("overview.welcomeBack")}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.7rem] text-faint">
+                <p className="mt-2 text-sm text-indigo-100/70">{t("overview.welcomeBack")}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.7rem] text-indigo-100/55">
                   <span className="inline-flex items-center gap-1.5">
                     <Clock3 size={13} /> {formatDateOnly(data.today + "T00:00:00Z", lang)}
                   </span>
@@ -184,16 +206,16 @@ export default function OverviewPage() {
               <Link
                 href="/owner/system/"
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition",
-                  healthy ? "border-ok/25 bg-ok/10 text-ok" : "border-warn/25 bg-warn/10 text-warn",
+                  "inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-medium backdrop-blur transition hover:brightness-110",
+                  healthy ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200" : "border-amber-400/30 bg-amber-500/15 text-amber-100",
                 )}
               >
-                <span className={cn("flex h-5 w-5 items-center justify-center rounded-full", healthy ? "bg-ok/20 text-ok" : "bg-warn/20 text-warn")}>
-                  {healthy ? <CheckCircle2 size={13} /> : <Zap size={12} />}
+                <span className={cn("flex h-6 w-6 items-center justify-center rounded-full", healthy ? "bg-emerald-400 text-emerald-950" : "bg-amber-400 text-amber-950")}>
+                  {healthy ? <CheckCircle2 size={15} /> : <Zap size={14} />}
                 </span>
                 {healthy ? t("overview.allOperational") : t("overview.someIssues")}
               </Link>
-              <span className="text-[0.64rem] text-faint">
+              <span className="text-[0.64rem] text-indigo-100/50">
                 {t("overview.viewHealth")} · {health.components.filter((c) => c.status === "operational").length}/{health.components.length} {t("status.operational")}
               </span>
             </div>

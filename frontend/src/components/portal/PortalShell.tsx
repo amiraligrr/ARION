@@ -143,7 +143,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   if (loading || !user || !value) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+      <div className="user-skin flex min-h-screen flex-col items-center justify-center gap-4">
         <div className="app-bg" />
         <div className="orb start-[10%] top-[14%] h-64 w-64 bg-violet-600" />
         <ArionMark size={64} className="animate-pulse" />
@@ -156,7 +156,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   return (
     <PortalContext.Provider value={value}>
-      <div className="min-h-screen">
+      <div className="user-skin min-h-screen">
         <div className="app-bg" />
         <div className="grid-overlay" />
 

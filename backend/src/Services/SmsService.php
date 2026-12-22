@@ -20,7 +20,13 @@ final class SmsService
 {
     public static function provider(): string
     {
-        return strtolower(trim((string) Env::get('ARION_SMS_PROVIDER', 'melipayamak')));
+        $provider = trim((string) Env::get('ARION_SMS_PROVIDER', ''));
+        if ($provider === '') {
+            // Accept SMS_DRIVER as an alias used by some hosting panels / deployments.
+            $provider = trim((string) Env::get('SMS_DRIVER', 'melipayamak'));
+        }
+        $provider = strtolower($provider);
+        return $provider !== '' ? $provider : 'melipayamak';
     }
 
     public static function isProduction(): bool

@@ -78,7 +78,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   const prePaint = `(function(){try{var t=localStorage.getItem('arion_theme')||'dark';var dark=t==='dark'||(t==='system'&&(!window.matchMedia||window.matchMedia('(prefers-color-scheme: dark)').matches));document.documentElement.dataset.theme=dark?'dark':'light';var l=localStorage.getItem('arion_lang');if(l==='en'||l==='fa'){document.documentElement.lang=l;document.documentElement.dir=l==='fa'?'rtl':'ltr';}}catch(e){}})();`;
   return (
-    <html lang="fa" dir="rtl" data-theme="dark" data-arion-ds="1.1" suppressHydrationWarning>
+    <html lang="fa" dir="rtl" data-theme="dark" data-arion-ds="1.2" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: prePaint }} />
       </head>

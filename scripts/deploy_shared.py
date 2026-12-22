@@ -222,6 +222,21 @@ def main():
     app_key = old_env.get("ARION_APP_KEY") or secrets.token_hex(32)
     cron_key = old_env.get("ARION_CRON_KEY") or secrets.token_hex(24)
 
+    # Optional local git-ignored .env can supply credentials via environment or file; never printed.
+    local_env = {}
+    local_env_path = ROOT / ".env"
+    if local_env_path.is_file():
+        for line in local_env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                local_env[k.strip()] = v.strip()
+    sms_values = {}
+    for sms_key in ("MELIPAYAMAK_API_KEY", "MELIPAYAMAK_FROM", "MELIPAYAMAK_USERNAME", "MELIPAYAMAK_PASSWORD"):
+        value = os.environ.get(sms_key) or local_env.get(sms_key) or old_env.get(sms_key) or ""
+        value = value.strip()
+        if value:
+            sms_values[sms_key] = value
+
     if not docroot:
         # Reuse paths from an existing deployment, otherwise discover the absolute docroot with a one-time probe.
         old_upload = old_env.get("ARION_UPLOAD_PATH", "")
@@ -266,14 +281,14 @@ def main():
         "ARION_USER_SESSION_HOURS=" + old_env.get("ARION_USER_SESSION_HOURS", "720"),
         "ARION_OAUTH_ACCESS_TTL=" + old_env.get("ARION_OAUTH_ACCESS_TTL", "900"),
         "ARION_OAUTH_REFRESH_TTL_DAYS=" + old_env.get("ARION_OAUTH_REFRESH_TTL_DAYS", "30"),
-        "ARION_SMS_PROVIDER=" + old_env.get("ARION_SMS_PROVIDER", "melipayamak"),
+        "ARION_SMS_PROVIDER=melipayamak",
+        "SMS_DRIVER=melipayamak",
         "ARION_MAX_BODY_KB=" + old_env.get("ARION_MAX_BODY_KB", "2048"),
         "ARION_TRUST_PROXY=" + old_env.get("ARION_TRUST_PROXY", "false"),
     ]
-    # Preserve real MeliPayamak credentials across redeploys without printing them.
-    for sms_key in ("MELIPAYAMAK_API_KEY", "MELIPAYAMAK_FROM", "MELIPAYAMAK_USERNAME", "MELIPAYAMAK_PASSWORD"):
-        if old_env.get(sms_key):
-            env_lines.append(f"{sms_key}={old_env[sms_key]}")
+    # Real MeliPayamak credentials come from runtime environment / remote old env and are never printed.
+    for sms_key, sms_val in sms_values.items():
+        env_lines.append(f"{sms_key}={sms_val}")
 
     print("== Uploading backend ==")
     ftp.ensure_dir("/backend/storage/backups")
@@ -356,7 +371,8 @@ try {{
     @mkdir($supportDir, 0770, true);
     @file_put_contents($backupDir . '/.gitkeep', '');
     @file_put_contents($supportDir . '/.gitkeep', '');
-    echo json_encode(['ok' => true, 'migrations' => $ran, 'owner' => $owner, 'backup_writable' => is_writable($backupDir), 'upload_writable' => is_writable($uploadDir), 'support_writable' => $supportDir === '' || is_writable($supportDir)]);
+    $sms = ['provider' => \\Arion\\Services\\SmsService::provider(), 'configured' => \\Arion\\Services\\SmsService::isConfigured()];
+    echo json_encode(['ok' => true, 'migrations' => $ran, 'owner' => $owner, 'backup_writable' => is_writable($backupDir), 'upload_writable' => is_writable($uploadDir), 'support_writable' => $supportDir === '' || is_writable($supportDir), 'sms' => $sms]);
 }} catch (Throwable $e) {{
     http_response_code(500);
     echo json_encode(['ok' => false, 'error' => $e->getMessage()]);

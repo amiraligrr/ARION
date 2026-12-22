@@ -18,7 +18,7 @@ Visitors / End users                    Android apps (Kotlin/Java)              
       ▼                                        ▼                                         ▼
 Next.js static export (same origin)     ARION Android SDK                         /login → /owner/*
  / · /account/* · /portal/*             X-ARION-Key (public)                      arion_session cookie + CSRF
- i18n EN/FA · DS v1.1                    PKCE browser flow
+ i18n EN/FA · hybrid UI                    PKCE browser flow
  arion_user_session cookie + CSRF        ARIONIdentity (ARION / userinfo / link)
       │                                        │                                         │
       └──────────────────────────┬─────────────┴─────────────────────────────────────────┘
@@ -87,7 +87,7 @@ Event ingestion evaluates achievement/point rules only for installations with `a
 
 ## 5. Frontend architecture (Next.js App Router, static export)
 
-- **Design System v1.1 — Signal / Editorial** (`frontend/src/app/globals.css`): obsidian & bone semantic tokens, dark default + warm-paper light theme, flat bordered surfaces (`.ds-glass`, `.ds-glass-strong`, `.ds-glass-soft`), hairline grid, numbered editorial sections, restrained violet accent, pre-paint theme/language script in `layout.tsx` (sets `data-theme`, `lang`, `dir` before hydration). No glowing orbs or neon gradients.
+- **Hybrid design system v1.2** (`frontend/src/app/globals.css`): the base tokens/components preserve the classic ARION v1.0 deep-navy/violet glass admin console; a scoped `.user-skin` layer (public landing, account pages, user portal) overrides tokens and components with an aurora-glass Gen-Z look — animated aurora background, frosted glass panels with `backdrop-filter`, gradient buttons/headlines, pill chips/inputs/controls and dark/light palettes. Pre-paint theme/language script in `layout.tsx` sets `data-theme`, `lang`, `dir` before hydration.
 - **Providers**: `I18nProvider` (EN/FA dictionaries + RTL/LTR, `arion_lang`), `ThemeProvider` (dark/light/system, `arion_theme`), `ToastProvider`, owner `AuthProvider` (`/auth/me`, owner CSRF, `arion:unauthorized`).
 - **API client** (`src/lib/api.ts`): same-origin `/api/v1`, JSON envelope parsing, `ApiError` with field errors, dual CSRF tokens by domain path, separate unauthorized events for owner vs user domains, `downloadFile`, `copyText`, `readFileAsDataUrl`.
 - **Routes**:

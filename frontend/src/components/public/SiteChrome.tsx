@@ -131,7 +131,7 @@ function FooterCol({
 
 export function PublicShell({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("relative min-h-screen overflow-x-hidden", className)}>
+    <div className={cn("user-skin relative min-h-screen overflow-x-hidden", className)}>
       <div className="app-bg" />
       <div className="ds-public-grid pointer-events-none fixed inset-0 z-[-1]" />
       {children}

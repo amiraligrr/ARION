@@ -113,12 +113,13 @@ export function LandingPage() {
         <section id="overview" className="scroll-mt-20 border-b border-line">
           <div className="mx-auto grid w-full max-w-[1240px] items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-[1.06fr_0.94fr] lg:gap-16 lg:px-8 lg:py-24">
             <div>
-              <div className="ds-kicker-row">
-                {tx("ARION · App account layer", "ARION · حساب مشترک اپلیکیشن‌ها")}
+              <div className="ds-chip mb-5 gap-2 border-white/20! bg-white/10! px-3.5! py-1.5! text-[0.7rem]!">
+                <Sparkles size={13} className="text-accent" />
+                {tx("One ARION account · Apps covered by ARION", "یک حساب ARION · اپلیکیشن‌های تحت پوشش ARION")}
               </div>
-              <h1 className="ds-hero-title mt-5 text-[2.6rem] text-fg sm:text-5xl lg:text-[3.9rem]">
+              <h1 className="ds-hero-title text-[2.6rem] text-fg sm:text-5xl lg:text-[3.9rem]">
                 {tx("One account for", "یک حساب برای")}
-                <span className="mt-1 block text-accent">{tx("every app covered by ARION.", "همه اپلیکیشن‌های تحت پوشش ARION.")}</span>
+                <span className="glass-highlight-text mt-1 block">{tx("every app covered by ARION.", "همه اپلیکیشن‌های تحت پوشش ARION.")}</span>
               </h1>
               <p className="mt-6 max-w-xl text-[0.92rem] leading-8 text-muted">
                 {tx(
@@ -164,8 +165,10 @@ export function LandingPage() {
                 </div>
                 <div className="p-4 sm:p-5">
                   <div className="flex items-center gap-3 border-b border-line pb-4">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-input text-accent">
-                      <UserRound size={20} />
+                    <span className="ds-gradient-border flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl p-0.5">
+                      <span className="flex h-full w-full items-center justify-center rounded-[14px] bg-white/10 text-white">
+                        <UserRound size={20} />
+                      </span>
                     </span>
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-fg">{tx("Your ARION account", "حساب ARION شما")}</div>
@@ -319,24 +322,24 @@ export function LandingPage() {
               </Link>
             </div>
 
-            <ol className="border-t border-line">
+            <div className="grid gap-3 sm:grid-cols-2">
               {benefits.map((b, i) => {
                 const Icon = b.icon;
                 return (
-                  <li key={b.title} className="grid grid-cols-[2.2rem_1fr] gap-3 border-b border-line py-5 sm:grid-cols-[3rem_2rem_1fr_auto] sm:items-start sm:gap-4">
-                    <span className="ds-number pt-0.5">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="hidden h-8 w-8 items-center justify-center rounded-lg border border-line bg-input text-muted sm:flex">
-                      <Icon size={15} />
-                    </span>
-                    <span>
-                      <span className="block text-sm font-semibold text-fg">{b.title}</span>
-                      <span className="mt-1.5 block text-xs leading-6 text-muted">{b.text}</span>
-                    </span>
-                    <span className="badge badge-muted col-start-2 mt-1 w-fit sm:col-start-4 sm:mt-0.5 sm:shrink-0">{b.tag}</span>
-                  </li>
+                  <div key={b.title} className="ds-glass-soft ds-glass-hover flex flex-col p-4 sm:p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="ds-number">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/35 via-fuchsia-500/20 to-cyan-400/25 text-white">
+                        <Icon size={16} />
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-[0.92rem] font-semibold leading-6 text-fg">{b.title}</h3>
+                    <p className="mt-1.5 flex-1 text-xs leading-6 text-muted">{b.text}</p>
+                    <span className="badge badge-purple mt-4 w-fit">{b.tag}</span>
+                  </div>
                 );
               })}
-            </ol>
+            </div>
           </div>
         </section>
 
@@ -356,14 +359,16 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div className="mt-10 grid gap-0 border-t border-line sm:grid-cols-3">
+            <div className="mt-10 grid gap-4 sm:grid-cols-3">
               {steps.map((step, i) => {
                 const Icon = step.icon;
                 return (
-                  <div key={step.title} className="border-b border-line py-6 sm:border-b-0 sm:border-e sm:pe-6 sm:last:border-e-0 sm:[&:not(:first-child)]:ps-6">
+                  <div key={step.title} className="ds-glass-soft ds-glass-hover p-5">
                     <div className="flex items-center justify-between">
                       <span className="ds-number">{String(i + 1).padStart(2, "0")}</span>
-                      <Icon size={18} className="text-accent" />
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400/30 via-violet-500/25 to-fuchsia-500/25 text-white">
+                        <Icon size={17} />
+                      </span>
                     </div>
                     <h3 className="mt-4 text-sm font-semibold text-fg">{step.title}</h3>
                     <p className="mt-2 text-xs leading-6 text-muted">{step.text}</p>
@@ -396,25 +401,29 @@ export function LandingPage() {
         </section>
 
         {/* CTA */}
-        <section className="border-b border-line">
-          <div className="mx-auto flex w-full max-w-[1240px] flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row md:items-center lg:px-8 lg:py-16">
-            <div>
-              <div className="ds-kicker-row">{tx("Start here", "از اینجا شروع کنید")}</div>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-fg sm:text-3xl">
-                {tx("Your ARION account is ready when you are.", "حساب ARION شما هر زمان آماده است.")}
-              </h2>
-              <p className="mt-2 max-w-xl text-xs leading-6 text-muted">
-                {tx("Create your account and keep every app covered by ARION in one place.", "حساب خود را بسازید و همه اپلیکیشن‌های تحت پوشش ARION را در یک جا نگه دارید.")}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link href="/account/register/" className="btn btn-primary btn-lg gap-2">
-                {tx("Create free account", "ساخت حساب رایگان")}
-                <ArrowRight size={16} className="rtl:rotate-180" />
-              </Link>
-              <Link href="/account/login/" className="btn btn-secondary btn-lg">
-                {tx("Sign in", "ورود")}
-              </Link>
+        <section className="px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+          <div className="mx-auto w-full max-w-[1240px]">
+            <div className="ds-gradient-border">
+              <div className="flex flex-col items-start justify-between gap-6 p-7 sm:p-10 md:flex-row md:items-center">
+                <div>
+                  <div className="ds-kicker-row">{tx("Start here", "از اینجا شروع کنید")}</div>
+                  <h2 className="mt-3 text-2xl font-bold tracking-tight text-fg sm:text-3xl">
+                    {tx("Your ARION account is ready when you are.", "حساب ARION شما هر زمان آماده است.")}
+                  </h2>
+                  <p className="mt-2 max-w-xl text-xs leading-6 text-muted">
+                    {tx("Create your account and keep every app covered by ARION in one place.", "حساب خود را بسازید و همه اپلیکیشن‌های تحت پوشش ARION را در یک جا نگه دارید.")}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Link href="/account/register/" className="btn btn-primary btn-lg gap-2">
+                    {tx("Create free account", "ساخت حساب رایگان")}
+                    <ArrowRight size={16} className="rtl:rotate-180" />
+                  </Link>
+                  <Link href="/account/login/" className="btn btn-secondary btn-lg">
+                    {tx("Sign in", "ورود")}
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
         </section>
