@@ -58,6 +58,16 @@ final class Request
                 $this->headers[strtolower((string) $k)] = (string) $v;
             }
         }
+        // Shared Apache CGI/FastCGI setups may expose Authorization only via REDIRECT_* or env.
+        if (!isset($this->headers['authorization'])) {
+            foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $authKey) {
+                $authValue = $_SERVER[$authKey] ?? getenv($authKey);
+                if (is_string($authValue) && trim($authValue) !== '') {
+                    $this->headers['authorization'] = trim($authValue);
+                    break;
+                }
+            }
+        }
 
         $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
         if (Env::bool('ARION_TRUST_PROXY', false) && isset($this->headers['x-forwarded-for'])) {
