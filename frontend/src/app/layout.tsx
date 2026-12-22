@@ -65,7 +65,7 @@ export const metadata: Metadata = {
     },
   },
   other: {
-    "arion-branding": "Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network) — founded by Amiraligrr , for everyone , everywhere",
+    "arion-branding": "Powered by ARION",
   },
 };
 

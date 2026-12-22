@@ -139,9 +139,6 @@ function BrandingEditor({ value, onChange }: { value: Record<string, unknown>; o
       </div>
       <div className="rounded-xl border border-linestrong bg-accent/[0.06] px-3.5 py-3 text-[0.72rem] leading-6 text-muted" dir="ltr">
         <div className="font-semibold text-fg">Powered by ARION</div>
-        <div>(Amiraligrr Resource &amp; Infrastructure Operations Network)</div>
-        <div className="italic text-faint">founded by Amiraligrr , for everyone , everywhere</div>
-        <p className="mt-2 text-[0.66rem]">{t("config.brandingNote")}</p>
       </div>
     </div>
   );

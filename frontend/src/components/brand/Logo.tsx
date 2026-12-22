@@ -90,11 +90,8 @@ export function PoweredByArion({ variant = "full", className, align = "start" }:
       <div className={cn("flex flex-col gap-1.5", align === "center" ? "items-center text-center" : "items-start text-start", className)} dir="ltr">
         <div className="flex items-center gap-2">
           <ArionMark size={22} />
-          <span className="text-[0.74rem] font-semibold tracking-wide text-fg">
-            Powered by ARION <span className="font-normal text-muted">(Amiraligrr Resource &amp; Infrastructure Operations Network)</span>
-          </span>
+          <span className="text-[0.74rem] font-semibold tracking-wide text-fg">Powered by ARION</span>
         </div>
-        <p className="text-[0.68rem] tracking-wide text-faint">founded by Amiraligrr , for everyone , everywhere</p>
       </div>
     );
   }
@@ -107,8 +104,6 @@ export function PoweredByArion({ variant = "full", className, align = "start" }:
           <div className="text-lg font-extrabold leading-tight tracking-[0.14em] text-fg">ARION</div>
         </div>
       </div>
-      <p className="text-[0.78rem] leading-6 text-muted">(Amiraligrr Resource &amp; Infrastructure Operations Network)</p>
-      <p className="text-[0.74rem] italic tracking-wide text-faint">founded by Amiraligrr , for everyone , everywhere</p>
     </div>
   );
 }

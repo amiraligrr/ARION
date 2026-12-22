@@ -91,7 +91,7 @@ Event ingestion evaluates achievement/point rules only for installations with `a
 - **Providers**: `I18nProvider` (EN/FA dictionaries + RTL/LTR, `arion_lang`), `ThemeProvider` (dark/light/system, `arion_theme`), `ToastProvider`, owner `AuthProvider` (`/auth/me`, owner CSRF, `arion:unauthorized`).
 - **API client** (`src/lib/api.ts`): same-origin `/api/v1`, JSON envelope parsing, `ApiError` with field errors, dual CSRF tokens by domain path, separate unauthorized events for owner vs user domains, `downloadFile`, `copyText`, `readFileAsDataUrl`.
 - **Routes**:
-  - `/` public landing (consumer-focused and minimal: hero, `/public/apps` catalog, compact ARION tools rows for benefits and steps, borderless lower account summary/CTAs; no footer Amiraligrr attribution block and no developer section or technical endpoints). Metadata, Open Graph/Twitter cards, JSON-LD, robots.txt, sitemap.xml and web manifest provide SEO.
+  - `/` public landing (consumer-focused and minimal: hero, `/public/apps` catalog, compact ARION tools rows for benefits and steps, compact borderless lower account summary/CTAs; no Amiraligrr attribution lines, only `Powered by ARION` in the footer bottom bar, and no developer section or technical endpoints). Metadata, Open Graph/Twitter cards, JSON-LD, robots.txt, sitemap.xml and web manifest provide SEO.
   - `/login` owner sign-in → `/owner/`.
   - `/account/login`, `/account/register` (phone → OTP → profile), `/account/forgot-password`, `/account/consent` (OAuth consent).
   - `/portal/*` (layout `PortalShell` with session bootstrap, desktop sidebar, mobile bottom nav, 9 pages: overview, apps, activity, achievements, points, leaderboard, support, settings, security).

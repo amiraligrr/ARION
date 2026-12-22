@@ -256,10 +256,7 @@ function SettingsContent() {
                 </div>
                 <div className="rounded-xl border border-linestrong bg-accent/[0.06] px-4 py-3 text-[0.72rem] leading-6 text-muted" dir="ltr">
                   <div className="font-semibold text-fg">Powered by ARION</div>
-                  <div>(Amiraligrr Resource &amp; Infrastructure Operations Network)</div>
-                  <div className="italic text-faint">founded by Amiraligrr , for everyone , everywhere</div>
                 </div>
-                <p className="text-[0.68rem] leading-5 text-muted">{t("settings.brandingNote")}</p>
                 {saveButton("branding", ["default_variant", "theme", "show_on_about", "show_compact_footer"])}
               </div>
             </Panel>

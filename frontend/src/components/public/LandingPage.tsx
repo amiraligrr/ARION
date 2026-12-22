@@ -97,10 +97,10 @@ export function LandingPage() {
   ];
 
   const previewRows = [
-    { n: "01", icon: Smartphone, label: tx("Connected apps", "اپلیکیشن‌های متصل"), value: firstApp ? firstApp.name : tx("Ready", "آماده") },
-    { n: "02", icon: Trophy, label: tx("Achievements", "دستاوردها"), value: tx("Your progress", "پیشرفت شما") },
-    { n: "03", icon: Coins, label: tx("Points", "امتیازها"), value: tx("Shared balance", "موجودی مشترک") },
-    { n: "04", icon: LifeBuoy, label: tx("Support", "پشتیبانی"), value: tx("One inbox", "یک صندوق") },
+    { icon: Smartphone, label: tx("Apps", "اپ‌ها"), value: firstApp ? firstApp.name : tx("Ready", "آماده") },
+    { icon: Trophy, label: tx("Achievements", "دستاوردها"), value: tx("Progress", "پیشرفت") },
+    { icon: Coins, label: tx("Points", "امتیازها"), value: tx("Shared balance", "موجودی مشترک") },
+    { icon: LifeBuoy, label: tx("Support", "پشتیبانی"), value: tx("One inbox", "یک صندوق") },
   ];
 
   return (
@@ -301,46 +301,38 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Account preview + CTA — borderless, lower on the page */}
+        {/* Account summary + CTA — compact borderless strip */}
         <section id="account" className="scroll-mt-20 border-b border-line">
-          <div className="mx-auto grid w-full max-w-[1100px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-8 lg:py-20">
-            <div>
-              <div className="ds-kicker-row">{tx("Your account", "حساب کاربری")}</div>
-              <h2 className="ds-hero-title mt-3 text-3xl text-fg sm:text-[2.3rem]">
-                {tx("Your ARION account at a glance.", "نگاه سریع به حساب ARION شما.")}
-              </h2>
-              <p className="mt-4 max-w-md text-sm leading-7 text-muted">
-                {tx(
-                  "One account keeps your apps, progress and support together so you can move between covered apps without starting over.",
-                  "یک حساب، اپ‌ها، پیشرفت و پشتیبانی شما را کنار هم نگه می‌دارد تا بدون شروع دوباره بین اپ‌های تحت پوشش جابه‌جا شوید.",
-                )}
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link href="/account/register/" className="btn btn-primary btn-lg gap-2">
+          <div className="mx-auto w-full max-w-[1100px] px-4 py-8 sm:px-6 lg:px-8">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-lg font-bold tracking-tight text-fg">
+                    {tx("Your ARION account at a glance.", "نگاه سریع به حساب ARION شما.")}
+                  </h2>
+                  <p className="text-xs leading-6 text-muted">
+                    {tx("Apps, progress and support in one place.", "اپ‌ها، پیشرفت و پشتیبانی در یک جا.")}
+                  </p>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  {previewRows.map((row) => (
+                    <span key={row.label} className="inline-flex items-center gap-1.5 text-xs">
+                      <row.icon size={13} className="shrink-0 text-accent" />
+                      <span className="text-faint">{row.label}:</span>
+                      <span className="font-semibold text-fg">{row.value}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Link href="/account/register/" className="btn btn-primary btn-sm gap-1.5">
                   {tx("Create account", "ساخت حساب")}
-                  <ArrowRight size={16} className="rtl:rotate-180" />
+                  <ArrowRight size={14} className="rtl:rotate-180" />
                 </Link>
-                <Link href="/account/login/" className="btn btn-secondary btn-lg">
+                <Link href="/account/login/" className="btn btn-secondary btn-sm">
                   {tx("Sign in", "ورود")}
                 </Link>
               </div>
-              <p className="mt-5 flex items-center gap-2 text-[0.66rem] text-faint">
-                <CheckCircle2 size={13} className="shrink-0 text-ok" />
-                {tx("Your account, apps and progress in one secure place.", "حساب، اپ‌ها و پیشرفت شما در یک جای امن.")}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-x-8">
-              {previewRows.map((row) => (
-                <div key={row.n} className="border-t border-line py-5">
-                  <div className="flex items-center gap-2 text-[0.68rem] text-muted">
-                    <span className="ds-number">{row.n}</span>
-                    <row.icon size={14} className="text-accent" />
-                    <span>{row.label}</span>
-                  </div>
-                  <div className="mt-2 text-sm font-semibold text-fg">{row.value}</div>
-                </div>
-              ))}
             </div>
           </div>
         </section>
