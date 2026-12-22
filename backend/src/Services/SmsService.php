@@ -129,10 +129,11 @@ final class SmsService
             throw new ApiException(502, 'sms_send_failed', 'Unable to send the verification SMS right now. Please try again shortly.');
         }
 
-        // Fallback for accounts without a configured pattern: dedicated OTP endpoint, then SendSMS.
+        // Fallback for accounts without a configured pattern: send the full text first so the
+        // mandatory opt-out suffix (لغو11) is always present, then the dedicated OTP endpoint.
         $attempts = [
-            ['SendOtp', $auth + ['code' => $code], 'SendOtp'],
             ['SendSMS', $auth + ['text' => $text, 'isFlash' => 'false'], 'SendSMS'],
+            ['SendOtp', $auth + ['code' => $code], 'SendOtp'],
         ];
         $errors = [];
         foreach ($attempts as [$method, $fields, $label]) {
