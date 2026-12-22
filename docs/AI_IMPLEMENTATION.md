@@ -229,6 +229,8 @@ Reports are asynchronous and idempotent (`error_uid`). Never report secrets or p
 
 ### 4.8 Login with ARION (`ARIONIdentity`) — available for every connected app
 
+> Newer SDK builds also include `ARIONIdentity.syncCloud(...)` (app-scoped cloud sync, `cloud_sync` module), `setFeaturedAchievements(...)` (profile showcase), support thread helpers (`getSupportTicket`, `replySupportTicket`, attachments on `submitSupportTicket`) and `getLeaderboard(period, appId)`. See `docs/SDK_DOCUMENTATION.md` §3.
+
 ARION provides a central user account (phone + OTP) and OAuth 2.0 Authorization Code + PKCE S256 login. Never build your own ARION phone/password form or embed an OAuth client secret. Login is enabled by the per-app Remote Config key `identity_login_enabled` (default true) and advertised through `/sdk/connect` (`oauth` block).
 
 1. Add the redirect intent filter to the Activity that should receive the browser redirect. Set `android:launchMode="singleTask"` on that Activity. The default redirect scheme is `arion-<lowercase packageName>`:

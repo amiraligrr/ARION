@@ -60,6 +60,14 @@ final class GamificationService
             throw ApiException::validation(['rule.count' => ['Count must be between 1 and 100000.']]);
         }
         $clean['count'] = $forAchievement ? $count : 1;
+        if (array_key_exists('cross_app', $rule)) {
+            if (!is_bool($rule['cross_app'])) {
+                throw ApiException::validation(['rule.cross_app' => ['cross_app must be a boolean.']]);
+            }
+            if ($rule['cross_app']) {
+                $clean['cross_app'] = true;
+            }
+        }
         return $clean;
     }
 
@@ -223,6 +231,9 @@ final class GamificationService
                 if (!is_array($rule) || !self::matchesRule($rule, $name, $props)) {
                     continue;
                 }
+                if (!empty($rule['cross_app']) && !self::hasOtherAppAchievement($arionUserId, $appDbId)) {
+                    continue;
+                }
                 $target = max(1, (int) ($rule['count'] ?? 1));
                 $current = $target;
                 if ($target > 1) {
@@ -253,6 +264,41 @@ final class GamificationService
                 }
             }
         }
+    }
+
+    /** True when the ARION user has unlocked at least one achievement from another connected application. */
+    public static function hasOtherAppAchievement(int $userId, int $currentAppDbId): bool
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM user_achievements ua JOIN achievements ac ON ac.id = ua.achievement_id
+             WHERE ua.user_id = ? AND ac.application_id IS NOT NULL AND ac.application_id <> ?',
+            [$userId, $currentAppDbId]
+        ) > 0;
+    }
+
+    /**
+     * Re-evaluate events that were ingested before an installation was linked to an ARION account.
+     * Idempotent: unique achievement rows and ledger idempotency keys prevent duplicate awards.
+     */
+    public static function processInstallationEvents(array $app, int $arionUserId, int $installationId): void
+    {
+        $rows = Database::fetchAll(
+            'SELECT event_uid, name, properties FROM events WHERE application_id = ? AND installation_id = ? ORDER BY id ASC LIMIT 2000',
+            [(int) $app['id'], $installationId]
+        );
+        if ($rows === []) {
+            return;
+        }
+        $events = [];
+        foreach ($rows as $row) {
+            $props = $row['properties'] !== null ? json_decode((string) $row['properties'], true) : [];
+            $events[] = [
+                'event_uid' => (string) $row['event_uid'],
+                'name' => (string) $row['name'],
+                'properties' => is_array($props) ? $props : [],
+            ];
+        }
+        self::processEvents($app, $arionUserId, $events);
     }
 
     // ───────────────────────────── Achievements admin & queries ─────────────────────────────
@@ -560,6 +606,10 @@ final class GamificationService
         foreach ($unlockedRows as $u) {
             $unlockedMap[(int) $u['achievement_id']] = $u;
         }
+        $featuredMap = [];
+        foreach (Database::fetchAll('SELECT achievement_id, position FROM user_featured_achievements WHERE user_id = ? ORDER BY position ASC', [$userId]) as $fr) {
+            $featuredMap[(int) $fr['achievement_id']] = (int) $fr['position'];
+        }
         $rows = Database::fetchAll(
             'SELECT ac.*, a.app_id AS app_public_id, a.name AS app_name, a.icon_path FROM achievements ac LEFT JOIN applications a ON a.id = ac.application_id WHERE ac.active = 1 ORDER BY ac.scope_id ASC, ac.id ASC'
         );
@@ -601,6 +651,8 @@ final class GamificationService
                 'rule' => $rule,
                 'unlocked' => $isUnlocked,
                 'unlocked_at' => $unlockedAt,
+                'featured' => array_key_exists($achId, $featuredMap),
+                'featured_position' => $featuredMap[$achId] ?? null,
                 'progress' => ['current' => $isUnlocked ? min($current, $target) : min($current, $target), 'target' => $target],
             ];
         }
@@ -614,6 +666,58 @@ final class GamificationService
             return $b['progress']['current'] <=> $a['progress']['current'];
         });
         return $items;
+    }
+
+    /** Replace the achievements a user showcases on their profile (max 5, unlocked only). */
+    public static function setFeaturedAchievements(array $user, mixed $input): array
+    {
+        $ids = is_array($input) ? ($input['achievement_ids'] ?? null) : null;
+        if ($ids === null && is_array($input) && array_is_list($input)) {
+            $ids = $input;
+        }
+        if (!is_array($ids) || !array_is_list($ids)) {
+            throw ApiException::validation(['achievement_ids' => ['achievement_ids must be a list of achievement ids.']]);
+        }
+        if (count($ids) > 5) {
+            throw ApiException::validation(['achievement_ids' => ['You can feature at most 5 achievements.']]);
+        }
+        $clean = [];
+        foreach ($ids as $id) {
+            if (is_string($id) && ctype_digit($id)) {
+                $id = (int) $id;
+            }
+            if (!is_int($id) || $id <= 0) {
+                throw ApiException::validation(['achievement_ids' => ['Each achievement id must be a positive integer.']]);
+            }
+            if (!in_array($id, $clean, true)) {
+                $clean[] = $id;
+            }
+        }
+        $userId = (int) $user['id'];
+        if ($clean !== []) {
+            $ph = Database::placeholders($clean);
+            $rows = Database::fetchAll(
+                "SELECT ua.achievement_id FROM user_achievements ua JOIN achievements ac ON ac.id = ua.achievement_id
+                 WHERE ua.user_id = ? AND ua.achievement_id IN ($ph) AND ac.active = 1",
+                array_merge([$userId], $clean)
+            );
+            $unlockedIds = array_map('intval', array_column($rows, 'achievement_id'));
+            foreach ($clean as $id) {
+                if (!in_array($id, $unlockedIds, true)) {
+                    throw ApiException::validation(['achievement_ids' => ['Only unlocked achievements can be featured.']]);
+                }
+            }
+        }
+        Database::transaction(function () use ($userId, $clean): void {
+            Database::execute('DELETE FROM user_featured_achievements WHERE user_id = ?', [$userId]);
+            foreach ($clean as $position => $achievementId) {
+                Database::execute(
+                    'INSERT INTO user_featured_achievements (user_id, achievement_id, position, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())',
+                    [$userId, $achievementId, $position]
+                );
+            }
+        });
+        return self::userAchievements($user);
     }
 
     public static function pointsSummary(array $user, int $historyLimit = 50): array

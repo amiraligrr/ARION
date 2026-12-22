@@ -20,6 +20,7 @@ final class AppService
         'remote_config' => ['label' => 'Remote Config', 'description' => 'Feature flags, settings and maintenance mode without new APKs.'],
         'branding' => ['label' => 'ARION Branding', 'description' => 'Official "Powered by ARION" branding components.'],
         'error_reports' => ['label' => 'Error Reports', 'description' => 'Crash and handled-exception reporting from the SDK.'],
+        'cloud_sync' => ['label' => 'Cloud Sync', 'description' => 'Local-first per-user application data synchronization for signed-in ARION users.'],
     ];
 
     public const CATEGORIES = ['game', 'utility', 'productivity', 'lifestyle', 'education', 'finance', 'health', 'social', 'entertainment', 'other'];

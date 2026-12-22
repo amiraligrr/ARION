@@ -235,6 +235,36 @@ Java callback overloads exist for each function (e.g. `ARIONIdentity.getPoints(n
 
 Points and achievements are evaluated **only by the server** from ingested events on the linked installation; the SDK never sends point values or unlock flags.
 
+### Cloud sync, showcase, support threads & app id
+
+The SDK also exposes the local-first cloud synchronization API and full support-thread helpers added for connected apps:
+
+```kotlin
+// Push pending changes and pull server changes since a per-user revision.
+// payload: {"since": revision, "changes": [{"collection", "item_id", "data", "deleted", "updated_at"}]}
+ARIONIdentity.syncCloud(payloadJson) { result: Result<String> ->
+    // result is the JSON `data` object: { revision, applied, items, conflicts }
+}
+
+// Showcase up to 5 unlocked achievements on the ARION profile.
+ARIONIdentity.setFeaturedAchievements(listOf(12, 15)) { result -> /* List<ArionAchievement> */ }
+
+// Leaderboards with optional application scope ("global" | "weekly" | "monthly").
+ARIONIdentity.getLeaderboard("weekly", "app_…") { result -> /* List<ArionLeaderboardEntry> */ }
+
+// Support: create tickets (with optional attachments), list, open a thread, and reply.
+ARIONIdentity.submitSupportTicket("Subject", "Description", "normal", listOf(
+    ArionSupportAttachmentInput("screen.png", base64Data),
+)) { result -> /* ArionSupportTicket */ }
+ARIONIdentity.getSupportTicket(ticketId) { result -> /* ArionSupportTicketDetail */ }
+ARIONIdentity.replySupportTicket(ticketId, "More details") { result -> /* ArionSupportTicketDetail */ }
+
+// App ID reported by /sdk/connect (useful for app-scoped leaderboards).
+val appId = ARION.appId()
+```
+
+`cloud_sync` is a per-application module (enabled by default for registered apps) and syncs only for signed-in ARION users. Conflicts are resolved last-write-wins using each item's `updated_at` timestamp; rejected changes are returned in `conflicts` so the device converges without duplicate records. Support attachments accept PNG, JPEG, WebP, PDF and plain text up to 2 MB each (max 3 per message).
+
 ### Identity error codes
 
 | Code | Meaning |

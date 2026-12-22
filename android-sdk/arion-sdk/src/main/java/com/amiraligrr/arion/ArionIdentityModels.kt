@@ -88,6 +88,8 @@ data class ArionAchievement(
     val unlockedAt: String?,
     val progressCurrent: Int,
     val progressTarget: Int,
+    val featured: Boolean = false,
+    val featuredPosition: Int? = null,
 ) {
     internal companion object {
         fun fromJson(json: JSONObject): ArionAchievement {
@@ -106,6 +108,8 @@ data class ArionAchievement(
                 unlockedAt = json.optString("unlocked_at", "").ifBlank { null },
                 progressCurrent = progress?.optInt("current", 0) ?: json.optInt("progress_current", 0),
                 progressTarget = progress?.optInt("target", 1) ?: json.optInt("progress_target", 1),
+                featured = json.optBoolean("featured", false),
+                featuredPosition = if (json.has("featured_position") && !json.isNull("featured_position")) json.optInt("featured_position", 0) else null,
             )
         }
     }
@@ -175,6 +179,99 @@ data class ArionSupportTicket(
                 priority = json.optString("priority", "normal"),
                 createdAt = json.optString("created_at", "").ifBlank { null },
                 messagesCount = messages?.length() ?: json.optInt("messages_count", 0),
+            )
+        }
+    }
+}
+
+/** An attachment uploaded with a support ticket or reply. */
+data class ArionSupportAttachmentInput(
+    val filename: String,
+    val dataBase64: String,
+)
+
+/** A file attached to a support message. */
+data class ArionSupportAttachment(
+    val id: Int,
+    val originalName: String,
+    val mime: String,
+    val sizeBytes: Int,
+    val isImage: Boolean,
+    val url: String?,
+    val createdAt: String?,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionSupportAttachment = ArionSupportAttachment(
+            id = json.optInt("id", 0),
+            originalName = json.optString("original_name", ""),
+            mime = json.optString("mime", ""),
+            sizeBytes = json.optInt("size_bytes", 0),
+            isImage = json.optBoolean("is_image", false),
+            url = json.optString("url", "").ifBlank { null },
+            createdAt = json.optString("created_at", "").ifBlank { null },
+        )
+    }
+}
+
+/** A message inside a support ticket thread. */
+data class ArionSupportMessage(
+    val id: Int,
+    val senderType: String,
+    val senderName: String,
+    val body: String?,
+    val createdAt: String?,
+    val attachments: List<ArionSupportAttachment>,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionSupportMessage {
+            val arr = json.optJSONArray("attachments") ?: JSONArray()
+            val list = ArrayList<ArionSupportAttachment>(arr.length())
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { list.add(ArionSupportAttachment.fromJson(it)) }
+            }
+            return ArionSupportMessage(
+                id = json.optInt("id", 0),
+                senderType = json.optString("sender_type", "user"),
+                senderName = json.optString("sender_name", ""),
+                body = json.optString("body", "").ifBlank { null },
+                createdAt = json.optString("created_at", "").ifBlank { null },
+                attachments = list,
+            )
+        }
+    }
+}
+
+/** Full support ticket thread returned by `getSupportTicket` / `replySupportTicket`. */
+data class ArionSupportTicketDetail(
+    val id: Int,
+    val ticketNo: String,
+    val subject: String,
+    val description: String?,
+    val status: String,
+    val priority: String,
+    val createdAt: String?,
+    val updatedAt: String?,
+    val closedAt: String?,
+    val messages: List<ArionSupportMessage>,
+) {
+    internal companion object {
+        fun fromJson(json: JSONObject): ArionSupportTicketDetail {
+            val arr = json.optJSONArray("messages") ?: JSONArray()
+            val list = ArrayList<ArionSupportMessage>(arr.length())
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { list.add(ArionSupportMessage.fromJson(it)) }
+            }
+            return ArionSupportTicketDetail(
+                id = json.optInt("id", 0),
+                ticketNo = json.optString("ticket_no", ""),
+                subject = json.optString("subject", ""),
+                description = json.optString("description", "").ifBlank { null },
+                status = json.optString("status", "open"),
+                priority = json.optString("priority", "normal"),
+                createdAt = json.optString("created_at", "").ifBlank { null },
+                updatedAt = json.optString("updated_at", "").ifBlank { null },
+                closedAt = json.optString("closed_at", "").ifBlank { null },
+                messages = list,
             )
         }
     }

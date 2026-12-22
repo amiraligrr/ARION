@@ -50,6 +50,10 @@ internal class ArionPrefs(context: Context) {
         get() = sp.getLong(KEY_LAST_CONNECT, 0L)
         set(value) = sp.edit().putLong(KEY_LAST_CONNECT, value).apply()
 
+    var appId: String?
+        get() = sp.getString(KEY_APP_ID, null)
+        set(value) = sp.edit().putString(KEY_APP_ID, value).apply()
+
     // ── ARION Identity (OAuth 2.0 public client) ──
     var oauthConfigJson: String?
         get() = sp.getString(KEY_OAUTH_CONFIG, null)
@@ -95,6 +99,7 @@ internal class ArionPrefs(context: Context) {
         const val KEY_CONFIG_ETAG = "config_etag"
         const val KEY_APPS_CACHE = "apps_cache_json"
         const val KEY_LAST_CONNECT = "last_connect_at"
+        const val KEY_APP_ID = "app_id"
         const val KEY_OAUTH_CONFIG = "oauth_config_json"
         const val KEY_OAUTH_ACCESS = "oauth_access_token"
         const val KEY_OAUTH_REFRESH = "oauth_refresh_token"

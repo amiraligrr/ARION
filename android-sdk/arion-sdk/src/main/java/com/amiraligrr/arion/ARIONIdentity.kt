@@ -298,13 +298,7 @@ object ARIONIdentity {
             runtime,
             callback,
             { http, token -> http.get("/me/achievements", emptyMap(), mapOf("Authorization" to "Bearer $token")) },
-            { root ->
-                val data = root.optJSONObject("data") ?: JSONObject()
-                val items = data.optJSONArray("items") ?: JSONArray()
-                val list = ArrayList<ArionAchievement>(items.length())
-                for (i in 0 until items.length()) items.optJSONObject(i)?.let { list.add(ArionAchievement.fromJson(it)) }
-                list
-            },
+            { root -> parseAchievementList(root) },
         )
     }
 
@@ -325,27 +319,31 @@ object ARIONIdentity {
     }
 
     @JvmStatic
-    fun getLeaderboard(callback: ArionCallback<List<ArionLeaderboardEntry>>) {
-        getLeaderboard("global", callback)
-    }
-
-    @JvmStatic
-    fun getLeaderboard(callback: (Result<List<ArionLeaderboardEntry>>) -> Unit) {
-        getLeaderboard("global") { result -> callback(result) }
-    }
-
-    @JvmStatic
     fun getLeaderboard(period: String, callback: ArionCallback<List<ArionLeaderboardEntry>>) {
-        getLeaderboard(period) { result -> callback.complete(result) }
+        getLeaderboard(period, null, callback)
     }
 
     @JvmStatic
     fun getLeaderboard(period: String, callback: (Result<List<ArionLeaderboardEntry>>) -> Unit) {
+        getLeaderboard(period, null, callback)
+    }
+
+    @JvmStatic
+    fun getLeaderboard(period: String, appId: String?, callback: ArionCallback<List<ArionLeaderboardEntry>>) {
+        getLeaderboard(period, appId) { result -> callback.complete(result) }
+    }
+
+    @JvmStatic
+    fun getLeaderboard(period: String, appId: String?, callback: (Result<List<ArionLeaderboardEntry>>) -> Unit) {
         val runtime = ARION.runtime
         runAuthorized(
             runtime,
             callback,
-            { http, token -> http.get("/me/leaderboard", mapOf("period" to period, "limit" to "50"), mapOf("Authorization" to "Bearer $token")) },
+            { http, token ->
+                val query = linkedMapOf<String, String?>("period" to period, "limit" to "50")
+                if (!appId.isNullOrBlank()) query["app_id"] = appId
+                http.get("/me/leaderboard", query, mapOf("Authorization" to "Bearer $token"))
+            },
             { root ->
                 val data = root.optJSONObject("data") ?: JSONObject()
                 val items = data.optJSONArray("items") ?: JSONArray()
@@ -353,6 +351,46 @@ object ARIONIdentity {
                 for (i in 0 until items.length()) items.optJSONObject(i)?.let { list.add(ArionLeaderboardEntry.fromJson(it)) }
                 list
             },
+        )
+    }
+
+    /** Replace the achievements shown on the user's ARION profile (max 5, unlocked only). */
+    @JvmStatic
+    fun setFeaturedAchievements(achievementIds: List<Int>, callback: ArionCallback<List<ArionAchievement>>) {
+        setFeaturedAchievements(achievementIds) { result -> callback.complete(result) }
+    }
+
+    @JvmStatic
+    fun setFeaturedAchievements(achievementIds: List<Int>, callback: (Result<List<ArionAchievement>>) -> Unit) {
+        val runtime = ARION.runtime
+        val ids = JSONArray()
+        achievementIds.forEach { ids.put(it) }
+        val body = JSONObject().put("achievement_ids", ids).toString()
+        runAuthorized(
+            runtime,
+            callback,
+            { http, token -> http.put("/me/achievements/featured", body, mapOf("Authorization" to "Bearer $token")) },
+            { root -> parseAchievementList(root) },
+        )
+    }
+
+    /**
+     * App-scoped cloud sync: send pending changes and pull server changes since a revision.
+     * [payloadJson] is `{ "since": n, "changes": [...] }`; the callback receives the `data` JSON object as a string.
+     */
+    @JvmStatic
+    fun syncCloud(payloadJson: String, callback: ArionCallback<String>) {
+        syncCloud(payloadJson) { result -> callback.complete(result) }
+    }
+
+    @JvmStatic
+    fun syncCloud(payloadJson: String, callback: (Result<String>) -> Unit) {
+        val runtime = ARION.runtime
+        runAuthorized(
+            runtime,
+            callback,
+            { http, token -> http.post("/sdk/sync", payloadJson, mapOf("Authorization" to "Bearer $token")) },
+            { root -> (root.optJSONObject("data") ?: JSONObject()).toString() },
         )
     }
 
@@ -394,14 +432,91 @@ object ARIONIdentity {
 
     @JvmStatic
     fun submitSupportTicket(subject: String, description: String, priority: String, callback: (Result<ArionSupportTicket>) -> Unit) {
+        submitSupportTicket(subject, description, priority, emptyList(), callback)
+    }
+
+    @JvmStatic
+    fun submitSupportTicket(subject: String, description: String, priority: String, attachments: List<ArionSupportAttachmentInput>, callback: ArionCallback<ArionSupportTicket>) {
+        submitSupportTicket(subject, description, priority, attachments) { result -> callback.complete(result) }
+    }
+
+    @JvmStatic
+    fun submitSupportTicket(subject: String, description: String, priority: String, attachments: List<ArionSupportAttachmentInput>, callback: (Result<ArionSupportTicket>) -> Unit) {
         val runtime = ARION.runtime
-        val body = JSONObject().put("subject", subject).put("description", description).put("priority", priority).toString()
+        val payload = JSONObject().put("subject", subject).put("description", description).put("priority", priority)
+        if (attachments.isNotEmpty()) {
+            val arr = JSONArray()
+            attachments.forEach { a ->
+                arr.put(JSONObject().put("filename", a.filename).put("data_base64", a.dataBase64))
+            }
+            payload.put("attachments", arr)
+        }
+        val body = payload.toString()
         runAuthorized(
             runtime,
             callback,
             { http, token -> http.post("/me/support/tickets", body, mapOf("Authorization" to "Bearer $token")) },
             { root -> ArionSupportTicket.fromJson(root.optJSONObject("data") ?: JSONObject()) },
         )
+    }
+
+    @JvmStatic
+    fun getSupportTicket(ticketId: Int, callback: ArionCallback<ArionSupportTicketDetail>) {
+        getSupportTicket(ticketId) { result -> callback.complete(result) }
+    }
+
+    @JvmStatic
+    fun getSupportTicket(ticketId: Int, callback: (Result<ArionSupportTicketDetail>) -> Unit) {
+        val runtime = ARION.runtime
+        runAuthorized(
+            runtime,
+            callback,
+            { http, token -> http.get("/me/support/tickets/$ticketId", emptyMap(), mapOf("Authorization" to "Bearer $token")) },
+            { root -> ArionSupportTicketDetail.fromJson(root.optJSONObject("data") ?: JSONObject()) },
+        )
+    }
+
+    @JvmStatic
+    fun replySupportTicket(ticketId: Int, body: String, callback: ArionCallback<ArionSupportTicketDetail>) {
+        replySupportTicket(ticketId, body, emptyList(), callback)
+    }
+
+    @JvmStatic
+    fun replySupportTicket(ticketId: Int, body: String, callback: (Result<ArionSupportTicketDetail>) -> Unit) {
+        replySupportTicket(ticketId, body, emptyList(), callback)
+    }
+
+    @JvmStatic
+    fun replySupportTicket(ticketId: Int, body: String, attachments: List<ArionSupportAttachmentInput>, callback: ArionCallback<ArionSupportTicketDetail>) {
+        replySupportTicket(ticketId, body, attachments) { result -> callback.complete(result) }
+    }
+
+    @JvmStatic
+    fun replySupportTicket(ticketId: Int, body: String, attachments: List<ArionSupportAttachmentInput>, callback: (Result<ArionSupportTicketDetail>) -> Unit) {
+        val runtime = ARION.runtime
+        val payload = JSONObject().put("body", body)
+        if (attachments.isNotEmpty()) {
+            val arr = JSONArray()
+            attachments.forEach { a ->
+                arr.put(JSONObject().put("filename", a.filename).put("data_base64", a.dataBase64))
+            }
+            payload.put("attachments", arr)
+        }
+        val bodyJson = payload.toString()
+        runAuthorized(
+            runtime,
+            callback,
+            { http, token -> http.post("/me/support/tickets/$ticketId/messages", bodyJson, mapOf("Authorization" to "Bearer $token")) },
+            { root -> ArionSupportTicketDetail.fromJson(root.optJSONObject("data") ?: JSONObject()) },
+        )
+    }
+
+    private fun parseAchievementList(root: JSONObject): List<ArionAchievement> {
+        val data = root.optJSONObject("data") ?: JSONObject()
+        val items = data.optJSONArray("items") ?: JSONArray()
+        val list = ArrayList<ArionAchievement>(items.length())
+        for (i in 0 until items.length()) items.optJSONObject(i)?.let { list.add(ArionAchievement.fromJson(it)) }
+        return list
     }
 
     // ───────────────────────────── Logout ─────────────────────────────

@@ -54,6 +54,7 @@ enum class ArionModule(val key: String) {
     REMOTE_CONFIG("remote_config"),
     BRANDING("branding"),
     ERROR_REPORTS("error_reports"),
+    CLOUD_SYNC("cloud_sync"),
 }
 
 /** SDK version reported to the backend. */

@@ -57,6 +57,10 @@ internal class ArionHttp(
         return request("POST", root + path, body, extraHeaders)
     }
 
+    fun put(path: String, body: String, extraHeaders: Map<String, String> = emptyMap()): HttpResult {
+        return request("PUT", root + path, body, extraHeaders)
+    }
+
     /** POST an application/x-www-form-urlencoded body (used by the OAuth token/revocation endpoints). */
     fun postForm(path: String, fields: Map<String, String>, extraHeaders: Map<String, String> = emptyMap()): HttpResult {
         val encoded = fields.entries.joinToString("&") { (k, v) ->

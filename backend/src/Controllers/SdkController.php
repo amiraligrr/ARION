@@ -14,6 +14,8 @@ use Arion\Services\AdService;
 use Arion\Services\AppService;
 use Arion\Services\AuditService;
 use Arion\Services\CatalogService;
+use Arion\Services\CloudSyncService;
+use Arion\Services\GamificationService;
 use Arion\Services\IdentityService;
 use Arion\Services\IngestService;
 use Arion\Services\OAuthService;
@@ -66,6 +68,15 @@ final class SdkController extends Controller
         AppService::requireModule($app, 'records');
         $result = RecordService::createFromClient($app, $req->body());
         return Response::data($result, null, 201);
+    }
+
+    /** App-scoped, local-first cloud sync for a signed-in ARION user (public client key + OAuth bearer token). */
+    public function sync(Request $req, array $params): Response
+    {
+        $app = $this->app($req);
+        AppService::requireModule($app, 'cloud_sync');
+        $ctx = $this->requireOAuthTokenForApp($req, $app);
+        return Response::data(CloudSyncService::sync($app, $ctx['user'], $req->body()));
     }
 
     public function ourApps(Request $req, array $params): Response
@@ -176,6 +187,13 @@ final class SdkController extends Controller
             }
             AuditService::log('user', (string) $userId, 'sdk.identity_linked', 'application', $app['app_id'], ['installation_id' => $v['installation_id']], $req->ipHash());
         });
+        // Evaluate already-ingested events from this installation now that it is linked to the ARION user.
+        // The evaluation is idempotent, so replays never duplicate unlocks or points.
+        try {
+            GamificationService::processInstallationEvents($app, $userId, $installationId);
+        } catch (\Throwable $e) {
+            error_log('[arion] historical gamification evaluation failed: ' . $e->getMessage());
+        }
         return Response::data([
             'linked' => true,
             'claims' => OAuthService::claimsFor($user, $scopes, $ctx['client']['client_id']),

@@ -207,6 +207,10 @@ object ARION {
     @JvmStatic
     fun installationId(): String = runtime.installationId
 
+    /** App ID (`app_…`) reported by ARION on the last successful connection, when known. */
+    @JvmStatic
+    fun appId(): String? = runtime.appId
+
     @JvmStatic
     fun sessionId(): String? = runtime.sessionId
 

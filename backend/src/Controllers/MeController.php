@@ -43,6 +43,13 @@ final class MeController extends Controller
         return Response::data(['items' => $items, 'unlocked' => count(array_filter($items, fn (array $a) => $a['unlocked'])), 'total' => count($items)]);
     }
 
+    /** Replace the user's featured/showcased achievements (max 5, unlocked only). */
+    public function featuredAchievements(Request $req, array $params): Response
+    {
+        $items = GamificationService::setFeaturedAchievements($req->user, $req->body());
+        return Response::data(['items' => $items]);
+    }
+
     public function points(Request $req, array $params): Response
     {
         return Response::data(GamificationService::pointsSummary($req->user, $req->queryInt('history_limit', 50, 1, 200)));

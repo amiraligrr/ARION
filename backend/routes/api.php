@@ -163,6 +163,7 @@ return static function (Router $router): void {
     $router->post('/sdk/errors', [SdkController::class, 'errors'], $client, 'sdk');
     $router->post('/sdk/identity/link', [SdkController::class, 'identityLink'], $client, 'sdk');
     $router->post('/sdk/identity/unlink', [SdkController::class, 'identityUnlink'], $client, 'sdk');
+    $router->post('/sdk/sync', [SdkController::class, 'sync'], $client, 'sdk');
 
     // ---------------------------------------------------------------------
     // Public ecosystem & ARION account system (domain 3: end users)
@@ -203,6 +204,7 @@ return static function (Router $router): void {
     $router->get('/me/apps', [MeController::class, 'apps'], $userOrBearer, 'me');
     $router->get('/me/activity', [MeController::class, 'activity'], $userOrBearer, 'me');
     $router->get('/me/achievements', [MeController::class, 'achievements'], $userOrBearer, 'me');
+    $router->put('/me/achievements/featured', [MeController::class, 'featuredAchievements'], $userOrBearer, 'me');
     $router->get('/me/points', [MeController::class, 'points'], $userOrBearer, 'me');
     $router->get('/me/leaderboard', [MeController::class, 'leaderboard'], $userOrBearer, 'me');
     $router->get('/me/support/tickets', [MeController::class, 'supportTickets'], $userOrBearer, 'me');

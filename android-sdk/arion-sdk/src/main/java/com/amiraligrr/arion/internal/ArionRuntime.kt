@@ -75,6 +75,7 @@ internal class ArionRuntime {
 
     val installationId: String get() = prefs?.installationId ?: "uninitialized"
     val sessionId: String? get() = prefs?.sessionId
+    val appId: String? get() = prefs?.appId
     val apiOrigin: String get() = config.baseUrl.trimEnd('/').removeSuffix("/api/v1")
 
     // ───────────────────────────── Initialization ─────────────────────────────
@@ -378,6 +379,7 @@ internal class ArionRuntime {
                 connectAttempts = 0
                 p.lastConnectAt = System.currentTimeMillis()
                 val data = runCatching { JSONObject(res.body ?: "{}").optJSONObject("data") }.getOrNull()
+                data?.optJSONObject("app")?.optString("app_id", "")?.takeIf { it.isNotBlank() }?.let { p.appId = it }
                 data?.optJSONObject("modules")?.let { modules ->
                     ArionModule.values().forEach { module ->
                         if (modules.has(module.key)) {

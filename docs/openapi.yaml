@@ -1455,6 +1455,49 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  '/sdk/sync':
+    post:
+      tags: [SDK — Events & Identity]
+      operationId: post_sdk_sync
+      summary: "App-scoped local-first cloud sync for a signed-in ARION user (push changes, pull since revision)"
+      security:
+        - clientKey: []
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                since: { type: integer, minimum: 0 }
+                installation_id: { type: string }
+                changes:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [collection, item_id, updated_at]
+                    properties:
+                      collection: { type: string }
+                      item_id: { type: string }
+                      data: { type: object, nullable: true, additionalProperties: true }
+                      deleted: { type: boolean }
+                      updated_at: { type: integer }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   '/public/apps':
     get:
       tags: [Public]
@@ -2194,6 +2237,40 @@ paths:
       security:
         - userSession: []
         - userBearer: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  '/me/achievements/featured':
+    put:
+      tags: [User Portal]
+      operationId: put_me_achievements_featured
+      summary: "Replace the featured achievements shown on the user's ARION profile (max 5, unlocked only)"
+      security:
+        - userSession: []
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [achievement_ids]
+              properties:
+                achievement_ids:
+                  type: array
+                  maxItems: 5
+                  items: { type: integer }
       responses:
         '200':
           description: Success
