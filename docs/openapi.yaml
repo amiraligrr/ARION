@@ -2408,6 +2408,25 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  '/identity/otp-preview':
+    get:
+      tags: [Owner — Identity]
+      operationId: get_identity_otp_preview
+      summary: "List active on-screen verification codes and current OTP delivery mode"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   '/identity/accounts':
     get:
       tags: [Owner — Identity]

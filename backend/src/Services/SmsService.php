@@ -80,8 +80,11 @@ final class SmsService
         if ($provider !== 'melipayamak') {
             throw new ApiException(503, 'sms_not_configured', 'SMS provider is not supported.');
         }
-        $template = (string) Env::get('MELIPAYAMAK_OTP_TEXT', 'ARION verification code: {code} (valid {minutes} minutes)');
+        $template = (string) Env::get('MELIPAYAMAK_OTP_TEXT', "ARION\nکد تایید شما: {code}\nلغو11");
         $text = str_replace(['{code}', '{minutes}'], [$code, (string) $ttlMinutes], $template);
+        if (!str_contains($text, 'لغو11') && !str_contains($text, 'لغو 11')) {
+            $text = rtrim($text) . "\nلغو11";
+        }
         $apiKey = trim((string) Env::get('MELIPAYAMAK_API_KEY', ''));
         // MeliPayamak REST examples use the local 09… format for `to`.
         $to = preg_replace('/^\+98/', '0', $phone) ?? $phone;

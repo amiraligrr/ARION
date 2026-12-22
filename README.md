@@ -249,6 +249,8 @@ The new central ecosystem layer with three strict boundaries described above.
   - token revocation endpoint, OIDC logout with registered post-logout redirect, userinfo endpoint
 - **Owner identity console**: `/owner/identities`, `/owner/sso`, `/owner/consents` with account search/status/session/token controls, safe deletion with typed username confirmation, OAuth client scope/redirect editing, consent revocation, signing-key rotation and identity auth event audit trail.
 
+- **On-screen verification mode (owner toggle)**: `/owner/identities` can switch `identity.otp_delivery_mode` between `sms` (default) and `onscreen`. In `onscreen` mode registration OTPs are generated/stored and auto-filled on the registration page without calling SMS, password recovery is disabled (`403 password_reset_disabled`), and active codes are visible to the owner via `/api/v1/identity/otp-preview` and the identities page. This is a temporary fallback for when MeliPayamak service-line patterns are pending approval; switch back to `sms` once delivery is approved. Free-text MeliPayamak messages append the required `لغو11` opt-out suffix.
+
 ### 9. Gamification — achievements, points & leaderboard
 - **Server-side rule evaluation only**: points and achievements are awarded after fresh events are ingested for an installation linked to an ARION account. Client-supplied points, balances or achievement flags are never accepted.
 - **Achievements** (`achievements`, `user_achievements`) — global or per-app; rule shape `{event, property?, operator?, value?, count?}` with operators `>=`, `>`, `<=`, `<`, `==`, `!=`, `contains`; unique `(user_id, achievement_id)`, one-time unlock, optional bonus points.

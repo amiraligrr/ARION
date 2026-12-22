@@ -53,6 +53,24 @@ Table `arion_users`:
 - Provider selection via `ARION_SMS_PROVIDER` (or `SMS_DRIVER` alias):
   - `melipayamak` (default, intended for production): requires `MELIPAYAMAK_API_KEY` + `MELIPAYAMAK_FROM`, or `MELIPAYAMAK_USERNAME` + `MELIPAYAMAK_PASSWORD` (`MELIPAYAMAK_FROM` used when given). The adapter calls MeliPayamak's console/web-service SMS endpoints over HTTPS.
   - `log` (development/testing only): writes the OTP to `backend/storage/logs/sms.log` and returns `debug_code` from the API. If `ARION_ENV=production`, the log provider is treated as not configured and rejected.
+### On-screen verification mode (owner-controlled fallback)
+
+When MeliPayamak SMS delivery is unavailable (for example while a service-line pattern awaits approval), the owner can switch `identity.otp_delivery_mode` to `onscreen` in `/owner/identities` (Delivery mode panel) or via `PUT /api/v1/settings` with `{"identity":{"otp_delivery_mode":"onscreen"}}`.
+
+In `onscreen` mode:
+
+- OTP requests generate and store the normal hashed code plus a temporary `phone_verifications.onscreen_code` (cleared on verification/expiry) and **do not call the SMS provider**.
+- `POST /account/otp/request` returns `delivery: "onscreen"` and `onscreen_code`; the registration page auto-fills the code and shows an on-screen notice so registration completes without SMS.
+- Password recovery is disabled: both `POST /account/otp/request` (`purpose: "reset"`) and `POST /account/password/reset` return `403 password_reset_disabled` with a clear message.
+- `GET /api/v1/identity/otp-preview` (owner) lists active on-screen codes with phone, purpose, attempts and expiry so the owner can monitor verification while the mode is on.
+- The owner can switch back to `sms` at any time from the same toggle. When MeliPayamak is delivering (e.g. after service-line pattern approval with `MELIPAYAMAK_BODY_ID`), turn on-screen mode off to restore real SMS and password recovery.
+
+### Service-line patterns & unsubscribe suffix
+
+- Shared service lines (`5000…`/`50004…`) require an approved **service-line pattern** (BodyID) for delivery. Configure `MELIPAYAMAK_BODY_ID` (e.g. the approved ARION OTP pattern) and the backend sends via `BaseServiceNumber` with `{0}` replaced by the generated code.
+- Free-text fallback messages append the mandatory opt-out suffix `لغو11` at the end of the text (if not already present), as required by MeliPayamak docs.
+- If a pattern is pending approval, keep on-screen mode enabled so registrations still work; switch to SMS after approval.
+
 - **Production never simulates SMS.** With no real credentials configured, OTP requests return `503 sms_not_configured`. Provide credentials in the server `.env` to enable real delivery; no code change is required.
 
 ### Sessions

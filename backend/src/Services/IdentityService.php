@@ -293,12 +293,21 @@ final class IdentityService
         return ['phone' => $phone, 'exists' => $user !== null];
     }
 
+    public static function otpDeliveryMode(): string
+    {
+        return (string) Settings::get('identity.otp_delivery_mode', 'sms') === 'onscreen' ? 'onscreen' : 'sms';
+    }
+
     public static function requestOtp(string $rawPhone, string $purpose, string $ipHash): array
     {
         if (!in_array($purpose, ['register', 'reset'], true)) {
             throw ApiException::validation(['purpose' => ['Purpose must be register or reset.']]);
         }
         $phone = self::normalizePhone($rawPhone);
+        $onscreen = self::otpDeliveryMode() === 'onscreen';
+        if ($purpose === 'reset' && $onscreen) {
+            throw ApiException::forbidden('Password recovery is temporarily disabled while on-screen verification is active.', 'password_reset_disabled');
+        }
         if ($purpose === 'register') {
             if (Settings::get('identity.allow_registration', true) !== true) {
                 throw ApiException::forbidden('New ARION account registration is currently disabled.', 'registration_disabled');
@@ -331,19 +340,23 @@ final class IdentityService
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         Database::execute('UPDATE phone_verifications SET consumed_at = UTC_TIMESTAMP() WHERE phone = ? AND purpose = ? AND consumed_at IS NULL', [$phone, $purpose]);
         $id = Database::insert(
-            'INSERT INTO phone_verifications (phone, purpose, code_hash, expires_at, max_attempts, created_at, ip_hash)
-             VALUES (?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE), ?, UTC_TIMESTAMP(), ?)',
-            [$phone, $purpose, self::otpHash($phone, $purpose, $code), $ttl, $maxAttempts, $ipHash]
+            'INSERT INTO phone_verifications (phone, purpose, code_hash, onscreen_code, expires_at, max_attempts, created_at, ip_hash)
+             VALUES (?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE), ?, UTC_TIMESTAMP(), ?)',
+            [$phone, $purpose, self::otpHash($phone, $purpose, $code), $onscreen ? $code : null, $ttl, $maxAttempts, $ipHash]
         );
-        try {
-            SmsService::sendOtp($phone, $code, $ttl);
-        } catch (\Throwable $e) {
-            Database::execute('DELETE FROM phone_verifications WHERE id = ?', [$id]);
-            throw $e;
+        if (!$onscreen) {
+            try {
+                SmsService::sendOtp($phone, $code, $ttl);
+            } catch (\Throwable $e) {
+                Database::execute('DELETE FROM phone_verifications WHERE id = ?', [$id]);
+                throw $e;
+            }
         }
-        AuditService::log('user', null, 'otp.requested', 'phone_verification', (string) $id, ['purpose' => $purpose, 'phone_masked' => self::maskPhone($phone)], $ipHash);
-        $result = ['sent' => true, 'phone' => $phone, 'expires_in' => $ttl * 60, 'resend_after' => $resend];
-        if (SmsService::devCodeEnabled()) {
+        AuditService::log('user', null, 'otp.requested', 'phone_verification', (string) $id, ['purpose' => $purpose, 'phone_masked' => self::maskPhone($phone), 'delivery' => $onscreen ? 'onscreen' : 'sms'], $ipHash);
+        $result = ['sent' => true, 'phone' => $phone, 'expires_in' => $ttl * 60, 'resend_after' => $resend, 'delivery' => $onscreen ? 'onscreen' : 'sms'];
+        if ($onscreen) {
+            $result['onscreen_code'] = $code;
+        } elseif (SmsService::devCodeEnabled()) {
             $result['debug_code'] = $code; // development-only log provider; never present in production
         }
         return $result;
@@ -374,7 +387,7 @@ final class IdentityService
         }
         $token = Crypto::randomToken(32);
         Database::execute(
-            'UPDATE phone_verifications SET consumed_at = UTC_TIMESTAMP(), verified_at = UTC_TIMESTAMP(), verification_token_hash = ?, token_expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE id = ?',
+            'UPDATE phone_verifications SET consumed_at = UTC_TIMESTAMP(), verified_at = UTC_TIMESTAMP(), onscreen_code = NULL, verification_token_hash = ?, token_expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE id = ?',
             [hash('sha256', $token), self::VERIFICATION_TOKEN_TTL_MINUTES, $row['id']]
         );
         AuditService::log('user', null, 'otp.verified', 'phone_verification', (string) $row['id'], ['purpose' => $purpose, 'phone_masked' => self::maskPhone($phone)], $ipHash);
@@ -490,6 +503,9 @@ final class IdentityService
 
     public static function resetPassword(array $data, string $ipHash): void
     {
+        if (self::otpDeliveryMode() === 'onscreen') {
+            throw ApiException::forbidden('Password recovery is temporarily disabled while on-screen verification is active.', 'password_reset_disabled');
+        }
         $phone = self::normalizePhone($data['phone'] ?? null);
         $token = is_string($data['verification_token'] ?? null) ? trim($data['verification_token']) : '';
         $verification = self::consumeVerificationToken($phone, 'reset', $token);
@@ -694,6 +710,27 @@ final class IdentityService
         }
         $stats['dau_avg_7d'] = round($sum / 7, 1);
         return ['stats' => $stats, 'series' => $series];
+    }
+
+    /** Active on-screen verification codes (only populated while on-screen OTP mode is active). */
+    public static function otpPreview(): array
+    {
+        $rows = Database::fetchAll(
+            'SELECT id, phone, purpose, onscreen_code AS code, attempts, max_attempts, expires_at, created_at
+             FROM phone_verifications
+             WHERE onscreen_code IS NOT NULL AND consumed_at IS NULL AND expires_at > UTC_TIMESTAMP()
+             ORDER BY id DESC LIMIT 50'
+        );
+        return array_map(fn (array $r) => [
+            'id' => (int) $r['id'],
+            'phone' => $r['phone'],
+            'purpose' => $r['purpose'],
+            'code' => $r['code'],
+            'attempts' => (int) $r['attempts'],
+            'max_attempts' => (int) $r['max_attempts'],
+            'expires_at' => $r['expires_at'],
+            'created_at' => $r['created_at'],
+        ], $rows);
     }
 
     public static function adminList(array $filters): array

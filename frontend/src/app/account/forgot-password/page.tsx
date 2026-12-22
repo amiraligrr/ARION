@@ -36,6 +36,7 @@ export default function ForgotPasswordPage() {
       if (err.status === 0) return tx("Unable to reach the ARION server.", "دسترسی به سرور ARION برقرار نشد.");
       if (err.status === 429) return tx("Too many requests. Please wait a moment and try again.", "درخواست‌ها زیاد است. کمی صبر کنید و دوباره تلاش کنید.");
       if (err.code === "sms_not_configured") return tx("SMS delivery is not configured on this server yet. Please try again later.", "ارسال پیامک هنوز روی این سرور پیکربندی نشده است. لطفاً بعداً تلاش کنید.");
+      if (err.code === "password_reset_disabled") return tx("Password recovery is temporarily disabled. Please sign in or contact support.", "بازیابی رمز عبور در حال حاضر موقتاً غیرفعال است. لطفاً وارد شوید یا با پشتیبانی تماس بگیرید.");
       if (err.code === "invalid_code") {
         const remaining = err.details?.attempts_remaining;
         return typeof remaining === "number"

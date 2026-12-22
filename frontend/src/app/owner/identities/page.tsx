@@ -18,6 +18,8 @@ import {
   Trophy,
   UserRoundCheck,
   Users,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApi, useDebounced } from "@/lib/hooks";
@@ -26,7 +28,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { useToast } from "@/components/providers";
 import { AppShell } from "@/components/shell/AppShell";
 import { formatDateTime, formatNumber, formatRelative } from "@/lib/utils";
-import { Badge, Button, ErrorBlock, Field, LoadingBlock, Modal, PageHeader, Pagination, Panel, StatCard, StatusBadge } from "@/components/ui";
+import { Badge, Button, ErrorBlock, Field, LoadingBlock, Modal, PageHeader, Pagination, Panel, StatCard, StatusBadge, Toggle } from "@/components/ui";
 
 const PAGE_SIZE = 20;
 
@@ -47,6 +49,32 @@ export default function OwnerIdentitiesPage() {
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const events = useApi<AuthEventItem[]>("/identity/auth-events", { per_page: 8, page: 1 });
+  const settingsApi = useApi<{ settings: { identity?: { otp_delivery_mode?: string } } }>("/settings");
+  const otpPreview = useApi<{ mode: string; items: Array<{ id: number; phone: string; purpose: string; code: string; attempts: number; max_attempts: number; expires_at: string; created_at: string }> }>("/identity/otp-preview");
+  const otpMode = otpPreview.data?.mode ?? settingsApi.data?.settings?.identity?.otp_delivery_mode ?? "sms";
+  const [modeBusy, setModeBusy] = useState(false);
+
+  useEffect(() => {
+    if (otpMode !== "onscreen") return;
+    const timer = window.setInterval(() => otpPreview.reload(), 8000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otpMode]);
+
+  const toggleOnscreenMode = async () => {
+    const next = otpMode === "onscreen" ? "sms" : "onscreen";
+    setModeBusy(true);
+    try {
+      await api("/settings", { method: "PUT", body: { identity: { otp_delivery_mode: next } } });
+      toast.success(next === "onscreen" ? tx("On-screen verification enabled. Password recovery is disabled.", "حالت تأیید بدون پیامک فعال شد. بازیابی رمز عبور غیرفعال است.") : tx("SMS verification enabled.", "حالت ارسال پیامک فعال شد."));
+      settingsApi.reload();
+      otpPreview.reload();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : tx("Unable to change verification mode.", "تغییر حالت تأیید ممکن نشد."));
+    } finally {
+      setModeBusy(false);
+    }
+  };
 
   useEffect(() => {
     setPage(1);
@@ -141,6 +169,67 @@ export default function OwnerIdentitiesPage() {
           </div>
         }
       />
+
+      <Panel
+        className="mb-4"
+        title={tx("Verification delivery mode", "حالت ارسال کد تأیید")}
+        description={tx(
+          "Switch between real SMS delivery and on-screen verification. On-screen mode auto-fills the code on the registration page, disables password recovery, and shows active codes here for testing.",
+          "بین ارسال واقعی پیامک و حالت تأیید بدون پیامک جابه‌جا شوید. در حالت بدون پیامک، کد در صفحه ثبت‌نام خودکار وارد می‌شود، بازیابی رمز عبور غیرفعال است و کدهای فعال اینجا نمایش داده می‌شوند.",
+        )}
+        actions={
+          <Badge tone={otpMode === "onscreen" ? "warn" : "ok"}>{otpMode === "onscreen" ? tx("On-screen mode", "حالت بدون پیامک") : tx("SMS mode", "حالت پیامک")}</Badge>
+        }
+      >
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <Toggle
+            checked={otpMode === "onscreen"}
+            disabled={modeBusy}
+            onChange={() => void toggleOnscreenMode()}
+            label={otpMode === "onscreen" ? tx("On-screen verification is ON", "تأیید بدون پیامک فعال است") : tx("On-screen verification is OFF", "تأیید بدون پیامک غیرفعال است")}
+            description={
+              otpMode === "onscreen"
+                ? tx("Registration works without SMS; password recovery is disabled. Turn off once MeliPayamak SMS is delivering.", "ثبت‌نام بدون پیامک کار می‌کند و بازیابی رمز عبور غیرفعال است. پس از درست‌شدن پیامک MeliPayamak این را خاموش کنید.")
+                : tx("Codes are delivered by SMS (MeliPayamak). Turn on to auto-fill registration codes without SMS.", "کدها با پیامک MeliPayamak ارسال می‌شوند. برای وارد شدن خودکار کد در ثبت‌نام بدون پیامک، روشن کنید.")
+            }
+          />
+          <Button size="sm" variant="secondary" icon={RefreshCw} loading={otpPreview.loading} onClick={() => otpPreview.reload()}>{tx("Refresh codes", "بروزرسانی کدها")}</Button>
+        </div>
+        {otpMode === "onscreen" ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-fg"><Eye size={14} className="text-accent" /> {tx("Active verification codes", "کدهای تأیید فعال")}</div>
+            {otpPreview.data && otpPreview.data.items.length > 0 ? (
+              <div className="table-wrap rounded-lg border border-line">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>{tx("Phone", "شماره")}</th>
+                      <th>{tx("Purpose", "کاربرد")}</th>
+                      <th>{tx("Code", "کد")}</th>
+                      <th>{tx("Attempts", "تلاش‌ها")}</th>
+                      <th>{tx("Expires", "انقضا")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {otpPreview.data.items.map((c) => (
+                      <tr key={c.id}>
+                        <td dir="ltr" className="font-mono text-xs text-fg">{c.phone}</td>
+                        <td><Badge tone={c.purpose === "register" ? "info" : "warn"}>{c.purpose}</Badge></td>
+                        <td><span dir="ltr" className="ds-mono rounded-md border border-accent/30 bg-accent/10 px-2 py-1 text-sm font-bold tracking-[0.2em] text-fg">{c.code}</span></td>
+                        <td className="tnum text-xs text-muted">{c.attempts} / {c.max_attempts}</td>
+                        <td className="whitespace-nowrap text-[0.66rem] text-faint">{formatDateTime(c.expires_at, lang)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-line bg-input/50 px-3 py-3 text-xs text-muted">{tx("No active on-screen codes right now. They appear here as users request verification.", "در حال حاضر کد فعالی وجود ندارد. با درخواست کاربران، کدها اینجا نمایش داده می‌شوند.")}</div>
+            )}
+            <p className="mt-2 text-[0.66rem] text-faint">{tx("Codes disappear after verification or expiry. Password recovery requests are rejected in this mode.", "کدها پس از تأیید یا انقضا حذف می‌شوند. در این حالت درخواست بازیابی رمز عبور رد می‌شود.")}</p>
+          </div>
+        ) : null}
+      </Panel>
 
       {overview.loading && !overview.data ? <LoadingBlock /> : null}
       {overview.error && !overview.data ? <ErrorBlock message={overview.error.message} onRetry={overview.reload} /> : null}

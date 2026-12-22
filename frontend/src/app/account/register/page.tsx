@@ -28,6 +28,7 @@ function RegisterContent() {
   const [otp, setOtp] = useState("");
   const [verificationToken, setVerificationToken] = useState("");
   const [devCode, setDevCode] = useState<string | null>(null);
+  const [onscreenCode, setOnscreenCode] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
 
   const [firstName, setFirstName] = useState("");
@@ -93,16 +94,19 @@ function RegisterContent() {
           return;
         }
       }
-      const res = await api<{ sent: boolean; phone: string; expires_in: number; resend_after: number; debug_code?: string }>("/account/otp/request", {
+      const res = await api<{ sent: boolean; phone: string; expires_in: number; resend_after: number; debug_code?: string; onscreen_code?: string; delivery?: string }>("/account/otp/request", {
         method: "POST",
         body: { phone: phone.trim(), purpose: "register" },
         skipAuthEvent: true,
       });
       setDevCode(res.data.debug_code ?? null);
+      const code = res.data.onscreen_code ?? null;
+      setOnscreenCode(code);
       setResendIn(Math.max(15, Number(res.data.resend_after) || 60));
-      setOtp("");
+      setOtp(code ?? "");
       setStep("otp");
-      if (isResend) setNotice(tx("A new verification code was sent.", "کد تأیید جدید ارسال شد."));
+      if (code) setNotice(tx("On-screen verification is active: the code was filled automatically.", "حالت بدون پیامک فعال است: کد به‌صورت خودکار وارد شد."));
+      else if (isResend) setNotice(tx("A new verification code was sent.", "کد تأیید جدید ارسال شد."));
     } catch (err) {
       if (err instanceof ApiError && err.code === "account_exists") setAccountExists(true);
       setError(localizedError(err));
@@ -287,13 +291,25 @@ function RegisterContent() {
 
       {step === "otp" ? (
         <form onSubmit={verifyOtp} className="space-y-4">
-          <button type="button" onClick={() => { setStep("phone"); setError(null); setAccountExists(false); }} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg">
+          <button type="button" onClick={() => { setStep("phone"); setError(null); setAccountExists(false); setOnscreenCode(null); setDevCode(null); setOtp(""); }} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg">
             <ArrowLeft size={14} className="rtl:rotate-180" />
             {tx("Change phone number", "تغییر شماره تلفن")}
           </button>
           <div className="ds-glass-soft px-4 py-3">
-            <div className="text-[0.68rem] text-faint">{tx("Code sent to", "کد ارسال‌شده به")}</div>
+            <div className="text-[0.68rem] text-faint">{onscreenCode ? tx("Verification code for", "کد تأیید برای") : tx("Code sent to", "کد ارسال‌شده به")}</div>
             <div dir="ltr" className="mt-0.5 text-start text-sm font-semibold text-fg">{phone}</div>
+            {onscreenCode ? (
+              <div className="mt-2 rounded-lg border border-ok/25 bg-ok/10 px-3 py-2 text-[0.7rem] leading-5 text-ok">
+                <div className="flex items-center gap-2 font-semibold">
+                  <CheckCircle2 size={14} />
+                  {tx("On-screen verification mode", "حالت تأیید بدون پیامک")}
+                </div>
+                <div className="mt-1 text-fg/90">
+                  {tx("The code was filled in automatically below.", "کد به‌صورت خودکار در کادر زیر وارد شد.")}{" "}
+                  <span dir="ltr" className="font-mono font-bold text-fg">{onscreenCode}</span>
+                </div>
+              </div>
+            ) : null}
             {devCode ? (
               <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-warn/25 bg-warn/10 px-2.5 py-1.5 text-[0.7rem] text-warn">
                 <Sparkles size={13} />

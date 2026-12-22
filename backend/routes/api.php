@@ -213,6 +213,7 @@ return static function (Router $router): void {
 
     // Owner: central identity, OAuth clients, consents, keys, audit
     $router->get('/identity/overview', [IdentityAdminController::class, 'overview'], $owner, 'identity');
+    $router->get('/identity/otp-preview', [IdentityAdminController::class, 'otpPreview'], $owner, 'identity');
     $router->get('/identity/accounts', [IdentityAdminController::class, 'accounts'], $owner, 'identity');
     $router->get('/identity/accounts/{id}', [IdentityAdminController::class, 'accountShow'], $owner, 'identity');
     $router->patch('/identity/accounts/{id}', [IdentityAdminController::class, 'accountStatus'], $owner, 'identity');
