@@ -19,7 +19,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { cn, daysAgoUtc, formatDateTime, formatNumber, prettyJson, todayUtc } from "@/lib/utils";
+import { cn, daysAgoUtc, formatDateTime, formatDecimal, formatNumber, prettyJson, todayUtc } from "@/lib/utils";
 import { useApi, useDebounced } from "@/lib/hooks";
 import { api, ApiError, downloadFile } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -376,6 +376,204 @@ function RecordForm({ fields, value, onChange }: { fields: SchemaField[]; value:
           </Field>
         );
       })}
+    </div>
+  );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isObjectArray(value: unknown): value is Record<string, unknown>[] {
+  return Array.isArray(value) && value.length > 0 && value.every(isPlainObject);
+}
+
+const FIELD_LABELS: Record<string, TranslationKey> = {
+  wheel_id: "dynamic.fieldWheelId",
+  wheel_name: "dynamic.fieldWheelName",
+  wheel_type: "dynamic.fieldWheelType",
+  winner: "dynamic.fieldWinner",
+  winner_weight: "dynamic.fieldWinnerWeight",
+  probability: "dynamic.fieldProbability",
+  weighted: "dynamic.fieldWeighted",
+  option_count: "dynamic.fieldOptionCount",
+  spin_number: "dynamic.fieldSpinNumber",
+  duration_ms: "dynamic.fieldDuration",
+  total_weight: "dynamic.fieldTotalWeight",
+  options: "dynamic.fieldOptions",
+  name: "dynamic.optionName",
+  weight: "dynamic.optionWeight",
+};
+
+const FIELD_PRIORITY = ["winner", "wheel_name", "probability", "spin_number", "option_count", "weighted", "total_weight", "duration_ms", "wheel_type", "wheel_id"];
+
+function fieldLabel(key: string, t: (key: TranslationKey) => string): string {
+  const labelKey = FIELD_LABELS[key];
+  return labelKey ? t(labelKey) : key;
+}
+
+function fieldPriority(key: string): number {
+  const index = FIELD_PRIORITY.indexOf(key);
+  return index === -1 ? FIELD_PRIORITY.length : index;
+}
+
+function formatFriendlyValue(key: string, value: unknown, lang: string, t: (key: TranslationKey) => string): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return value ? t("common.yes") : t("common.no");
+  if (typeof value === "number") {
+    if (key === "probability") return `${formatNumber(value, lang)}${lang === "fa" ? "٪" : "%"}`;
+    if (key === "duration_ms") return `${formatDecimal(value / 1000, lang, 2)}${lang === "fa" ? " ثانیه" : "s"}`;
+    return formatNumber(value, lang);
+  }
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return formatNumber(value.length, lang);
+  if (isPlainObject(value)) return prettyJson(value);
+  return String(value);
+}
+
+/** Compact summary for the explorer table: readable chips plus the list of options. */
+function RecordDataSummary({ data }: { data: Record<string, unknown> }) {
+  const { t, lang } = useI18n();
+  const entries = Object.entries(data ?? {});
+  const scalarEntries = entries
+    .filter(([, value]) => value === null || ["string", "number", "boolean"].includes(typeof value))
+    .sort((a, b) => fieldPriority(a[0]) - fieldPriority(b[0]));
+  const shown = scalarEntries.slice(0, 4);
+  const arrayEntries = entries.filter(([, value]) => isObjectArray(value));
+  const separator = lang === "fa" ? "، " : ", ";
+
+  return (
+    <div className="flex max-w-md flex-wrap gap-1">
+      {shown.map(([key, value]) => {
+        const label = fieldLabel(key, t);
+        const text = formatFriendlyValue(key, value, lang, t);
+        return (
+          <span
+            key={key}
+            className={cn(
+              "max-w-[200px] truncate rounded-md border px-1.5 py-0.5 text-[0.64rem]",
+              key === "winner" ? "border-violet-400/40 bg-violet-500/10 text-violet-200" : "border-line bg-white/[0.03] text-muted",
+            )}
+            title={`${label}: ${text}`}
+          >
+            <span className={key === "winner" ? "text-violet-300/70" : "text-faint"}>{label}=</span>
+            {text}
+          </span>
+        );
+      })}
+      {arrayEntries.map(([key, value]) => {
+        const rows = value as Record<string, unknown>[];
+        const names = rows.map((row) => (typeof row.name === "string" ? row.name : null)).filter((name): name is string => name !== null);
+        const label = fieldLabel(key, t);
+        const text = names.length ? names.join(separator) : formatNumber(rows.length, lang);
+        return (
+          <span
+            key={key}
+            className="max-w-[340px] truncate rounded-md border border-line bg-white/[0.03] px-1.5 py-0.5 text-[0.64rem] text-muted"
+            title={`${label}: ${text}`}
+          >
+            <span className="text-faint">{label}:</span> {text}
+          </span>
+        );
+      })}
+      {scalarEntries.length > shown.length ? <span className="text-[0.62rem] text-faint">+{scalarEntries.length - shown.length}</span> : null}
+    </div>
+  );
+}
+
+/** Simple, human-readable record view: scalar fields plus a table for arrays such as wheel options. */
+function RecordDataView({ data }: { data: Record<string, unknown> }) {
+  const { t, lang } = useI18n();
+  const entries = Object.entries(data ?? {});
+  const scalarEntries = entries
+    .filter(([, value]) => value === null || ["string", "number", "boolean"].includes(typeof value))
+    .sort((a, b) => fieldPriority(a[0]) - fieldPriority(b[0]));
+  const tableEntries = entries.filter(([, value]) => isObjectArray(value));
+  const otherEntries = entries.filter(([, value]) => isPlainObject(value) || (Array.isArray(value) && !isObjectArray(value)));
+  const winnerName = typeof data.winner === "string" ? data.winner : null;
+
+  return (
+    <div className="space-y-4">
+      {scalarEntries.length > 0 ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {scalarEntries.map(([key, value]) => {
+            const isWinner = key === "winner";
+            const text = formatFriendlyValue(key, value, lang, t);
+            return (
+              <div
+                key={key}
+                className={cn(
+                  "rounded-xl border px-3 py-2.5 text-xs",
+                  isWinner ? "border-violet-400/40 bg-violet-500/10" : "border-line bg-white/[0.02]",
+                )}
+              >
+                <div className={cn("text-[0.62rem]", isWinner ? "text-violet-300/70" : "text-faint")}>{fieldLabel(key, t)}</div>
+                <div
+                  className={cn("mt-0.5 truncate font-medium", isWinner ? "text-violet-200" : "text-fg")}
+                  dir={key.endsWith("_id") ? "ltr" : undefined}
+                  title={text}
+                >
+                  {text}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {tableEntries.map(([key, value]) => {
+        const rows = value as Record<string, unknown>[];
+        const keys = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
+        const preferred = ["name", "weight", "probability"].filter((col) => keys.includes(col));
+        const columns = [...preferred, ...keys.filter((col) => !preferred.includes(col))];
+        const winnerRowIndex = key === "options" && winnerName !== null ? rows.findIndex((row) => row.name === winnerName) : -1;
+        return (
+          <div key={key}>
+            <div className="mb-1.5 flex items-center justify-between text-[0.68rem] font-medium text-faint">
+              <span>
+                {fieldLabel(key, t)} · {formatNumber(rows.length, lang)}
+              </span>
+            </div>
+            <div className="table-wrap rounded-xl border border-line">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-10">#</th>
+                    {columns.map((column) => (
+                      <th key={column}>{fieldLabel(column, t)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, index) => {
+                    const isWinner = index === winnerRowIndex;
+                    return (
+                      <tr key={index} className={isWinner ? "bg-violet-500/10" : undefined}>
+                        <td className="tnum text-faint">{formatNumber(index + 1, lang)}</td>
+                        {columns.map((column) => (
+                          <td key={column} className={cn("text-[0.75rem]", column === "name" ? "font-medium text-fg" : "text-muted")}>
+                            <span className="inline-flex items-center gap-1.5">
+                              {formatFriendlyValue(column, row[column], lang, t)}
+                              {isWinner && column === "name" ? <Badge tone="purple">{t("dynamic.winnerBadge")}</Badge> : null}
+                            </span>
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
+
+      {otherEntries.map(([key, value]) => (
+        <div key={key}>
+          <div className="mb-1.5 text-[0.68rem] font-medium text-faint">{fieldLabel(key, t)}</div>
+          <JsonBlock value={value} className="max-h-60 overflow-y-auto" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -800,15 +998,7 @@ function DynamicContent() {
                             </div>
                           </td>
                           <td>
-                            <div className="flex max-w-md flex-wrap gap-1">
-                              {Object.entries(r.data ?? {}).slice(0, 4).map(([k, v]) => (
-                                <span key={k} className="max-w-[180px] truncate rounded-md border border-line bg-white/[0.03] px-1.5 py-0.5 font-mono text-[0.64rem] text-muted" dir="ltr">
-                                  <span className="text-faint">{k}=</span>
-                                  {typeof v === "object" ? JSON.stringify(v) : String(v)}
-                                </span>
-                              ))}
-                              {Object.keys(r.data ?? {}).length > 4 ? <span className="text-[0.62rem] text-faint">+{Object.keys(r.data ?? {}).length - 4}</span> : null}
-                            </div>
+                            <RecordDataSummary data={r.data ?? {}} />
                           </td>
                           <td className="whitespace-nowrap text-[0.7rem] text-muted">{formatDateTime(r.created_at, lang)}</td>
                           <td onClick={(e) => e.stopPropagation()}>
@@ -940,7 +1130,15 @@ function DynamicContent() {
                 <span>{t("dynamic.data")}</span>
                 <CopyButton text={prettyJson(viewRecord.data)} label={t("common.copy")} size="sm" variant="ghost" />
               </div>
-              <JsonBlock value={viewRecord.data} className="max-h-80 overflow-y-auto" />
+              <RecordDataView data={viewRecord.data ?? {}} />
+              <details className="mt-3 rounded-xl border border-line bg-white/[0.02]">
+                <summary className="cursor-pointer select-none px-3 py-2.5 text-[0.68rem] font-medium text-muted">
+                  {t("dynamic.jsonMode")}
+                </summary>
+                <div className="border-t border-line p-2">
+                  <JsonBlock value={viewRecord.data} className="max-h-60 overflow-y-auto" />
+                </div>
+              </details>
             </div>
           </div>
         ) : null}
