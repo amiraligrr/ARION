@@ -83,12 +83,13 @@ final class SmsService
         $template = (string) Env::get('MELIPAYAMAK_OTP_TEXT', 'ARION verification code: {code} (valid {minutes} minutes)');
         $text = str_replace(['{code}', '{minutes}'], [$code, (string) $ttlMinutes], $template);
         $apiKey = trim((string) Env::get('MELIPAYAMAK_API_KEY', ''));
-        $to = ltrim($phone, '+'); // MeliPayamak expects 98xxxxxxxxxx
+        // MeliPayamak REST examples use the local 09… format for `to`.
+        $to = preg_replace('/^\+98/', '0', $phone) ?? $phone;
         $from = trim((string) Env::get('MELIPAYAMAK_FROM', ''));
+        if ($from === '') {
+            throw new ApiException(503, 'sms_not_configured', 'SMS sender number is not configured.');
+        }
         if ($apiKey !== '') {
-            if ($from === '') {
-                throw new ApiException(503, 'sms_not_configured', 'SMS sender number is not configured.');
-            }
             $url = 'https://console.melipayamak.com/api/send/simple/' . rawurlencode($apiKey);
             [$status, $body] = self::httpPostJson($url, ['from' => $from, 'to' => $to, 'text' => $text]);
             if ($status < 200 || $status >= 300) {
@@ -99,23 +100,83 @@ final class SmsService
         }
         $username = trim((string) Env::get('MELIPAYAMAK_USERNAME', ''));
         $password = trim((string) Env::get('MELIPAYAMAK_PASSWORD', ''));
-        if ($from === '') {
-            throw new ApiException(503, 'sms_not_configured', 'SMS sender number is not configured.');
+        $auth = ['username' => $username, 'password' => $password, 'to' => $to, 'from' => $from];
+        if ($username === '' || $password === '') {
+            throw new ApiException(503, 'sms_not_configured', 'MeliPayamak credentials are incomplete.');
         }
-        [$status, $body] = self::httpPostJson('https://rest.payamak-panel.com/api/SendSMS/SendSMS', [
-            'username' => $username,
-            'password' => $password,
-            'to' => $to,
-            'from' => $from,
-            'text' => $text,
-            'isFlash' => false,
-        ]);
+
+        // Prefer the dedicated OTP endpoint (required for service lines), then fall back to SendSMS.
+        $attempts = [
+            ['SendOtp', $auth + ['code' => $code], 'SendOtp'],
+            ['SendSMS', $auth + ['text' => $text, 'isFlash' => 'false'], 'SendSMS'],
+        ];
+        $errors = [];
+        foreach ($attempts as [$method, $fields, $label]) {
+            $res = self::melipayamakRest($method, $fields);
+            if ($res['ok']) {
+                return;
+            }
+            $errors[] = $label . ':HTTP ' . $res['status'] . '/RetStatus ' . $res['ret'] . ($res['message'] !== '' ? ' (' . $res['message'] . ')' : '');
+        }
+        error_log('[arion] melipayamak send failed: ' . implode('; ', $errors));
+        throw new ApiException(502, 'sms_send_failed', 'Unable to send the verification SMS right now. Please try again shortly.');
+    }
+
+    /** @return array{ok:bool,status:int,ret:int,message:string} */
+    private static function melipayamakRest(string $method, array $fields): array
+    {
+        [$status, $body] = self::httpPostForm('https://rest.payamak-panel.com/api/SendSMS/' . $method, $fields);
         $decoded = json_decode((string) $body, true);
-        $ok = $status >= 200 && $status < 300 && is_array($decoded) && (($decoded['RetStatus'] ?? 0) == 1 || !empty($decoded['Value']));
-        if (!$ok) {
-            error_log('[arion] melipayamak SendSMS failed HTTP ' . $status . ': ' . substr((string) $body, 0, 200));
-            throw new ApiException(502, 'sms_send_failed', 'Unable to send the verification SMS right now. Please try again shortly.');
+        $ret = is_array($decoded) ? (int) ($decoded['RetStatus'] ?? 0) : 0;
+        $message = is_array($decoded) ? (string) ($decoded['StrRetStatus'] ?? $decoded['Message'] ?? '') : '';
+        // MeliPayamak success is RetStatus == 1. Error payloads can contain a non-empty negative Value (-111),
+        // so Value must never be treated as success by itself.
+        $ok = $status >= 200 && $status < 300 && $ret === 1;
+        return ['ok' => $ok, 'status' => $status, 'ret' => $ret, 'message' => mb_substr($message, 0, 120)];
+    }
+
+    /** @return array{0:int,1:string} */
+    private static function httpPostForm(string $url, array $payload): array
+    {
+        $data = http_build_query($payload, '', '&');
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $data,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded; charset=UTF-8', 'Accept: application/json'],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_TIMEOUT => 15,
+                CURLOPT_SSL_VERIFYPEER => true,
+            ]);
+            $body = curl_exec($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $error = curl_error($ch);
+            curl_close($ch);
+            if ($body === false) {
+                error_log('[arion] sms transport error: ' . $error);
+                return [0, ''];
+            }
+            return [$status, (string) $body];
         }
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'POST',
+                'header' => "Content-Type: application/x-www-form-urlencoded; charset=UTF-8\r\nAccept: application/json\r\n",
+                'content' => $data,
+                'timeout' => 15,
+                'ignore_errors' => true,
+            ],
+        ]);
+        $body = @file_get_contents($url, false, $context);
+        $status = 0;
+        foreach ($http_response_header ?? [] as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
+                $status = (int) $m[1];
+            }
+        }
+        return [$status, $body === false ? '' : $body];
     }
 
     /** @return array{0:int,1:string} */
