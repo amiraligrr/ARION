@@ -79,6 +79,15 @@ internal class ArionPrefs(context: Context) {
         get() = sp.getString(KEY_OAUTH_USER, null)
         set(value) = sp.edit().putString(KEY_OAUTH_USER, value).apply()
 
+    /** Serialized pending PKCE login so the redirect can still complete after process recreation. */
+    var oauthPendingJson: String?
+        get() = sp.getString(KEY_OAUTH_PENDING, null)
+        set(value) = sp.edit().putString(KEY_OAUTH_PENDING, value).apply()
+
+    fun clearOAuthPending() {
+        sp.edit().remove(KEY_OAUTH_PENDING).apply()
+    }
+
     fun clearOAuthSession() {
         sp.edit()
             .remove(KEY_OAUTH_ACCESS)
@@ -86,6 +95,7 @@ internal class ArionPrefs(context: Context) {
             .remove(KEY_OAUTH_EXPIRES)
             .remove(KEY_OAUTH_ID_TOKEN)
             .remove(KEY_OAUTH_USER)
+            .remove(KEY_OAUTH_PENDING)
             .apply()
     }
 
@@ -106,5 +116,6 @@ internal class ArionPrefs(context: Context) {
         const val KEY_OAUTH_EXPIRES = "oauth_expires_at_ms"
         const val KEY_OAUTH_ID_TOKEN = "oauth_id_token"
         const val KEY_OAUTH_USER = "oauth_user_json"
+        const val KEY_OAUTH_PENDING = "oauth_pending_auth"
     }
 }

@@ -14,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Login with ARION — OAuth 2.0 Authorization Code + PKCE S256 for public Android clients.
@@ -35,7 +36,18 @@ object ARIONIdentity {
         val nonce: String,
         val redirectUri: String,
         val clientId: String,
+        val createdAtMs: Long = System.currentTimeMillis(),
     )
+
+    /** Listener notified when a browser redirect completes sign-in (including after process recreation). */
+    fun interface AuthListener {
+        fun onAuthStateChanged(user: ArionUser?)
+    }
+
+    /** Optional custom browser launcher (for example an in-app WebView). Return true when the URL was handled. */
+    fun interface BrowserLauncher {
+        fun launch(activity: Activity, url: String): Boolean
+    }
 
     private data class TokenBundle(
         val accessToken: String,
@@ -44,6 +56,27 @@ object ARIONIdentity {
         val idToken: String?,
     )
 
+    private const val PENDING_TTL_MS = 15 * 60 * 1000L
+    private val authListeners = CopyOnWriteArrayList<AuthListener>()
+
+    @JvmStatic
+    fun addAuthListener(listener: AuthListener) {
+        if (!authListeners.contains(listener)) authListeners.add(listener)
+    }
+
+    @JvmStatic
+    fun removeAuthListener(listener: AuthListener) {
+        authListeners.remove(listener)
+    }
+
+    private fun notifyAuthListeners(runtime: ArionRuntime, user: ArionUser?) {
+        runtime.postMain {
+            for (listener in authListeners) {
+                runCatching { listener.onAuthStateChanged(user) }
+            }
+        }
+    }
+
     @Volatile
     private var pendingAuth: PendingAuth? = null
 
@@ -51,7 +84,7 @@ object ARIONIdentity {
 
     @JvmStatic
     fun login(activity: Activity, callback: ArionCallback<ArionUser>) {
-        startLogin(activity, null) { result -> callback.complete(result) }
+        startLogin(activity, null, { result -> callback.complete(result) })
     }
 
     @JvmStatic
@@ -69,17 +102,52 @@ object ARIONIdentity {
         startLogin(activity, scopes, callback)
     }
 
-    /** Starts Login with ARION using the default scopes `openid profile` (intersected with the app's allowed scopes). */
-    private fun startLogin(activity: Activity, scopes: List<String>?, callback: (Result<ArionUser>) -> Unit) {
+    /** Starts Login with ARION using a custom browser launcher (e.g. an in-app WebView) instead of the system browser. */
+    @JvmStatic
+    fun loginWithLauncher(activity: Activity, launcher: BrowserLauncher, callback: ArionCallback<ArionUser>) {
+        startLogin(activity, null, { result -> callback.complete(result) }, launcher)
+    }
+
+    @JvmStatic
+    fun loginWithLauncher(activity: Activity, launcher: BrowserLauncher, callback: (Result<ArionUser>) -> Unit) {
+        startLogin(activity, null, callback, launcher)
+    }
+
+    /** Cancels an in-progress login and notifies the pending callback with a cancellation error. */
+    @JvmStatic
+    @JvmOverloads
+    fun cancelLogin(message: String = "Login was cancelled.") {
         val runtime = ARION.runtime
-        if (pendingAuth != null) {
-            runtime.postMain { callback(Result.failure(ArionException("A login request is already in progress.", "login_in_progress"))) }
-            return
+        val pending = pendingAuth
+        pendingAuth = null
+        clearStoredPending(runtime)
+        if (pending != null) {
+            runtime.postMain { pending.callback?.invoke(Result.failure(ArionException(message, "cancelled"))) }
+        }
+    }
+
+    /** Starts Login with ARION using the default scopes `openid profile` (intersected with the app's allowed scopes). */
+    private fun startLogin(
+        activity: Activity,
+        scopes: List<String>?,
+        callback: (Result<ArionUser>) -> Unit,
+        launcher: BrowserLauncher? = null,
+    ) {
+        val runtime = ARION.runtime
+        val existing = pendingAuth
+        if (existing != null) {
+            val age = System.currentTimeMillis() - existing.createdAtMs
+            if (age in 0..PENDING_TTL_MS) {
+                runtime.postMain { callback(Result.failure(ArionException("A login request is already in progress.", "login_in_progress"))) }
+                return
+            }
+            pendingAuth = null
+            clearStoredPending(runtime)
         }
         val activityRef = WeakReference(activity)
         runtime.runAsync<PreparedLogin>({ result ->
             result.fold(
-                onSuccess = { prepared -> launchBrowser(runtime, activityRef, prepared, callback) },
+                onSuccess = { prepared -> launchBrowser(runtime, activityRef, prepared, callback, launcher) },
                 onFailure = { error -> callback(Result.failure(error as? ArionException ?: ArionException(error.message ?: "Login unavailable", null, error))) },
             )
         }) {
@@ -132,13 +200,61 @@ object ARIONIdentity {
         return list
     }
 
-    private fun launchBrowser(runtime: ArionRuntime, activityRef: WeakReference<Activity>, prepared: PreparedLogin, callback: (Result<ArionUser>) -> Unit) {
+    private fun encodePending(pending: PendingAuth): String = JSONObject()
+        .put("verifier", pending.verifier)
+        .put("state", pending.state)
+        .put("nonce", pending.nonce)
+        .put("redirect_uri", pending.redirectUri)
+        .put("client_id", pending.clientId)
+        .put("created_at_ms", pending.createdAtMs)
+        .toString()
+
+    private fun decodePending(raw: String?): PendingAuth? {
+        if (raw.isNullOrBlank()) return null
+        val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val createdAt = obj.optLong("created_at_ms", 0L)
+        if (createdAt <= 0L || System.currentTimeMillis() - createdAt > PENDING_TTL_MS) return null
+        val verifier = obj.optString("verifier", "")
+        val state = obj.optString("state", "")
+        val redirectUri = obj.optString("redirect_uri", "")
+        if (verifier.isBlank() || state.isBlank() || redirectUri.isBlank()) return null
+        return PendingAuth(
+            callback = null,
+            verifier = verifier,
+            state = state,
+            nonce = obj.optString("nonce", ""),
+            redirectUri = redirectUri,
+            clientId = obj.optString("client_id", ""),
+            createdAtMs = createdAt,
+        )
+    }
+
+    private fun persistPending(runtime: ArionRuntime, pending: PendingAuth) {
+        runtime.oauthStore?.oauthPendingJson = encodePending(pending)
+    }
+
+    private fun clearStoredPending(runtime: ArionRuntime) {
+        runtime.oauthStore?.clearOAuthPending()
+    }
+
+    private fun launchBrowser(
+        runtime: ArionRuntime,
+        activityRef: WeakReference<Activity>,
+        prepared: PreparedLogin,
+        callback: (Result<ArionUser>) -> Unit,
+        launcher: BrowserLauncher? = null,
+    ) {
         val activity = activityRef.get()
         if (activity == null || activity.isFinishing) {
             callback(Result.failure(ArionException("The host activity is no longer available.", "activity_unavailable")))
             return
         }
         pendingAuth = prepared.pending
+        persistPending(runtime, prepared.pending)
+        if (launcher != null) {
+            val handled = runCatching { launcher.launch(activity, prepared.url) }.getOrDefault(false)
+            if (handled) return
+        }
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(prepared.url)).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
@@ -146,6 +262,7 @@ object ARIONIdentity {
             activity.startActivity(intent)
         } catch (t: Throwable) {
             pendingAuth = null
+            clearStoredPending(runtime)
             ArionLogger.w("Unable to open browser for Login with ARION: ${t.javaClass.simpleName}")
             callback(Result.failure(ArionException("No browser is available to complete Login with ARION.", "browser_unavailable", t)))
         }
@@ -159,11 +276,16 @@ object ARIONIdentity {
      */
     @JvmStatic
     fun handleRedirect(intent: Intent?): Boolean {
-        val pending = pendingAuth ?: return false
+        val runtime = ARION.runtime
+        val pending = pendingAuth
+            ?: decodePending(runtime.oauthStore?.oauthPendingJson).also { restored ->
+                if (restored == null) clearStoredPending(runtime)
+            }
+            ?: return false
         val uri = intent?.data ?: return false
         val parsed = ArionPkce.parseRedirect(uri.toString(), pending.redirectUri) ?: return false
         pendingAuth = null
-        val runtime = ARION.runtime
+        clearStoredPending(runtime)
         val stateOk = parsed.state != null && MessageDigest.isEqual(pending.state.toByteArray(Charsets.UTF_8), (parsed.state ?: "").toByteArray(Charsets.UTF_8))
         if (!stateOk) {
             runtime.postMain { pending.callback?.invoke(Result.failure(ArionException("The login response state did not match. Please try again.", "invalid_state"))) }
@@ -179,7 +301,10 @@ object ARIONIdentity {
             runtime.postMain { pending.callback?.invoke(Result.failure(ArionException("The login response did not include an authorization code.", "invalid_response"))) }
             return true
         }
-        runtime.runAsync<ArionUser>({ result -> pending.callback?.invoke(result) }) {
+        runtime.runAsync<ArionUser>({ result ->
+            pending.callback?.invoke(result)
+            result.onSuccess { user -> notifyAuthListeners(runtime, user) }
+        }) {
             exchangeAndLink(runtime, pending, code)
         }
         return true
@@ -538,7 +663,10 @@ object ARIONIdentity {
 
     private fun logoutInternal(callback: ((Result<Unit>) -> Unit)?) {
         val runtime = ARION.runtime
-        runtime.runAsync<Unit>(callback) { performLogout(runtime) }
+        runtime.runAsync<Unit>({ result ->
+            if (result.isSuccess) notifyAuthListeners(runtime, null)
+            callback?.invoke(result)
+        }) { performLogout(runtime) }
     }
 
     private fun performLogout(runtime: ArionRuntime): Result<Unit> {
