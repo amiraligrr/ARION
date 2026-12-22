@@ -49,9 +49,10 @@ export default function OwnerIdentitiesPage() {
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const events = useApi<AuthEventItem[]>("/identity/auth-events", { per_page: 8, page: 1 });
-  const settingsApi = useApi<{ settings: { identity?: { otp_delivery_mode?: string } } }>("/settings");
-  const otpPreview = useApi<{ mode: string; items: Array<{ id: number; phone: string; purpose: string; code: string; attempts: number; max_attempts: number; expires_at: string; created_at: string }> }>("/identity/otp-preview");
+  const settingsApi = useApi<{ settings: { identity?: { otp_delivery_mode?: string; otp_debug_autofill?: boolean } } }>("/settings");
+  const otpPreview = useApi<{ mode: string; sms_configured?: boolean; debug_mode?: boolean; debug_autofill?: boolean; items: Array<{ id: number; phone: string; purpose: string; code: string; attempts: number; max_attempts: number; expires_at: string; created_at: string }> }>("/identity/otp-preview");
   const otpMode = otpPreview.data?.mode ?? settingsApi.data?.settings?.identity?.otp_delivery_mode ?? "sms";
+  const debugAutofill = otpPreview.data?.debug_autofill ?? settingsApi.data?.settings?.identity?.otp_debug_autofill ?? true;
   const [modeBusy, setModeBusy] = useState(false);
 
   useEffect(() => {
@@ -71,6 +72,25 @@ export default function OwnerIdentitiesPage() {
       otpPreview.reload();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : tx("Unable to change verification mode.", "تغییر حالت تأیید ممکن نشد."));
+    } finally {
+      setModeBusy(false);
+    }
+  };
+
+  const toggleDebugAutofill = async () => {
+    const next = !debugAutofill;
+    setModeBusy(true);
+    try {
+      await api("/settings", { method: "PUT", body: { identity: { otp_debug_autofill: next } } });
+      toast.success(
+        next
+          ? tx("Debug auto-fill enabled. Development codes fill automatically.", "پرکردن خودکار کد در حالت دیباگ فعال شد. کد محیط توسعه خودکار وارد می‌شود.")
+          : tx("Debug auto-fill disabled. Development codes are shown but not filled.", "پرکردن خودکار کد در حالت دیباگ غیرفعال شد. کد محیط توسعه نمایش داده می‌شود ولی خودکار وارد نمی‌شود."),
+      );
+      settingsApi.reload();
+      otpPreview.reload();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : tx("Unable to change debug auto-fill.", "تغییر پرکردن خودکار کد دیباگ ممکن نشد."));
     } finally {
       setModeBusy(false);
     }
@@ -174,8 +194,8 @@ export default function OwnerIdentitiesPage() {
         className="mb-4"
         title={tx("Verification delivery mode", "حالت ارسال کد تأیید")}
         description={tx(
-          "Switch between real SMS delivery and on-screen verification. On-screen mode auto-fills the code on the registration page, disables password recovery, and shows active codes here for testing.",
-          "بین ارسال واقعی پیامک و حالت تأیید بدون پیامک جابه‌جا شوید. در حالت بدون پیامک، کد در صفحه ثبت‌نام خودکار وارد می‌شود، بازیابی رمز عبور غیرفعال است و کدهای فعال اینجا نمایش داده می‌شوند.",
+          "Switch between real SMS delivery and on-screen verification. On-screen mode auto-fills the code on the registration page, disables password recovery, and shows active codes here for testing. In debug mode the returned development code is auto-filled on registration and password recovery pages.",
+          "بین ارسال واقعی پیامک و حالت تأیید بدون پیامک جابه‌جا شوید. در حالت بدون پیامک، کد در صفحه ثبت‌نام خودکار وارد می‌شود، بازیابی رمز عبور غیرفعال است و کدهای فعال اینجا نمایش داده می‌شوند. در حالت دیباگ هم کد محیط توسعه در صفحه‌های ثبت‌نام و بازیابی رمز خودکار پر می‌شود.",
         )}
         actions={
           <Badge tone={otpMode === "onscreen" ? "warn" : "ok"}>{otpMode === "onscreen" ? tx("On-screen mode", "حالت بدون پیامک") : tx("SMS mode", "حالت پیامک")}</Badge>
@@ -195,6 +215,28 @@ export default function OwnerIdentitiesPage() {
           />
           <Button size="sm" variant="secondary" icon={RefreshCw} loading={otpPreview.loading} onClick={() => otpPreview.reload()}>{tx("Refresh codes", "بروزرسانی کدها")}</Button>
         </div>
+        {otpPreview.data?.sms_configured === false ? (
+          <div className="mt-3 rounded-lg border border-warn/25 bg-warn/10 px-3 py-2 text-xs leading-5 text-warn">
+            {otpMode === "onscreen"
+              ? tx("SMS provider is not connected. On-screen verification is delivering codes instead.", "سرویس پیامک متصل نیست. کدهای تأیید در حالت بدون پیامک ارائه می‌شوند.")
+              : tx("SMS provider is not connected. Turn on on-screen verification to auto-fill codes without SMS.", "سرویس پیامک متصل نیست. برای پرکردن خودکار کد بدون پیامک، حالت بدون پیامک را روشن کنید.")}
+          </div>
+        ) : null}
+        {otpPreview.data?.debug_mode ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <Toggle
+              checked={debugAutofill}
+              disabled={modeBusy}
+              onChange={() => void toggleDebugAutofill()}
+              label={debugAutofill ? tx("Debug auto-fill is ON", "پرکردن خودکار کد دیباگ فعال است") : tx("Debug auto-fill is OFF", "پرکردن خودکار کد دیباگ غیرفعال است")}
+              description={
+                debugAutofill
+                  ? tx("Development codes returned by the log SMS provider are filled automatically in registration and password recovery forms.", "کدهای محیط توسعه که ارائه‌دهنده لاگ برمی‌گرداند به‌صورت خودکار در فرم‌های ثبت‌نام و بازیابی رمز وارد می‌شوند.")
+                  : tx("Development codes are shown as a badge only and must be entered manually.", "کدهای محیط توسعه فقط به‌صورت نشان نمایش داده می‌شوند و باید دستی وارد شوند.")
+              }
+            />
+          </div>
+        ) : null}
         {otpMode === "onscreen" ? (
           <div className="mt-4 border-t border-line pt-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-fg"><Eye size={14} className="text-accent" /> {tx("Active verification codes", "کدهای تأیید فعال")}</div>

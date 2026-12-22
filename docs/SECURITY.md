@@ -37,7 +37,7 @@ Guarantees:
 - Verification tokens are random 256-bit values; only their hash is stored; consumed atomically in registration/reset; a second use fails with `422 verification_required`.
 - Registration for an existing phone returns `409 account_exists`; login uses generic `401 invalid_credentials` for both unknown phone and wrong password.
 - SMS provider `log` is allowed **only** when `ARION_ENV != production`. In production without MeliPayamak credentials, OTP requests return `503 sms_not_configured` — no simulated SMS path exists in production. `SmsService::isConfigured` and `devCodeEnabled` both check production status.
-- `debug_code` is only added to OTP API responses when `SmsService::devCodeEnabled()` (log provider and non-production).
+- `debug_code` is only added to OTP API responses when `SmsService::devCodeEnabled()` (log provider and non-production). The `autofill` flag reflects `identity.otp_debug_autofill` in that mode; frontend forms only prefill from `debug_code` when `autofill` is true. Production responses never include `debug_code`; auto-fill there can only come from the owner-enabled on-screen mode (`onscreen_code`). Non-production environments without a configured SMS provider auto-fall back to on-screen verification; production requires the explicit owner toggle.
 
 ## 4. OAuth 2.0 / OpenID Connect hardening
 

@@ -58,6 +58,7 @@ final class Settings
         'identity' => [
             'allow_registration' => true,
             'otp_delivery_mode' => 'sms',
+            'otp_debug_autofill' => true,
             'otp_ttl_minutes' => 5,
             'otp_resend_seconds' => 60,
             'otp_max_per_hour' => 5,

@@ -16,6 +16,7 @@ export default function ForgotPasswordPage() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [devCode, setDevCode] = useState<string | null>(null);
+  const [debugAutoFilled, setDebugAutoFilled] = useState(false);
   const [verificationToken, setVerificationToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -58,16 +59,20 @@ export default function ForgotPasswordPage() {
     }
     setBusy(true);
     try {
-      const res = await api<{ sent: boolean; resend_after: number; debug_code?: string }>("/account/otp/request", {
+      const res = await api<{ sent: boolean; resend_after: number; debug_code?: string; autofill?: boolean }>("/account/otp/request", {
         method: "POST",
         body: { phone: phone.trim(), purpose: "reset" },
         skipAuthEvent: true,
       });
-      setDevCode(res.data.debug_code ?? null);
+      const debug = res.data.debug_code ?? null;
+      const autofilled = Boolean(debug && res.data.autofill !== false);
+      setDevCode(debug);
+      setDebugAutoFilled(autofilled);
       setResendIn(Math.max(15, Number(res.data.resend_after) || 60));
-      setOtp("");
+      setOtp(autofilled ? debug ?? "" : "");
       setStep("otp");
-      if (isResend) setNotice(tx("A new verification code was sent.", "کد تأیید جدید ارسال شد."));
+      if (autofilled) setNotice(tx("Debug mode is active: the development code was filled automatically.", "حالت دیباگ فعال است: کد محیط توسعه به‌صورت خودکار وارد شد."));
+      else if (isResend) setNotice(tx("A new verification code was sent.", "کد تأیید جدید ارسال شد."));
     } catch (err) {
       setError(localizedError(err));
     } finally {
@@ -196,14 +201,25 @@ export default function ForgotPasswordPage() {
 
           {step === "otp" ? (
             <form onSubmit={verifyOtp} className="space-y-4">
-              <button type="button" onClick={() => { setStep("phone"); setError(null); }} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg">
+              <button type="button" onClick={() => { setStep("phone"); setError(null); setDevCode(null); setDebugAutoFilled(false); setOtp(""); }} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg">
                 <ArrowLeft size={14} className="rtl:rotate-180" />
                 {tx("Change phone number", "تغییر شماره تلفن")}
               </button>
               <div className="ds-glass-soft px-4 py-3">
                 <div className="text-[0.68rem] text-faint">{tx("Code sent to", "کد ارسال‌شده به")}</div>
                 <div dir="ltr" className="mt-0.5 text-start text-sm font-semibold text-fg">{phone}</div>
-                {devCode ? (
+                {debugAutoFilled ? (
+                  <div className="mt-2 rounded-lg border border-warn/25 bg-warn/10 px-3 py-2 text-[0.7rem] leading-5 text-warn">
+                    <div className="flex items-center gap-2 font-semibold">
+                      <Sparkles size={14} />
+                      {tx("Debug mode — code auto-filled", "حالت دیباگ — کد خودکار وارد شد")}
+                    </div>
+                    <div className="mt-1 text-fg/90">
+                      {tx("The development code was filled in automatically below.", "کد محیط توسعه به‌صورت خودکار در کادر زیر وارد شد.")}{" "}
+                      <span dir="ltr" className="font-mono font-bold text-fg">{devCode}</span>
+                    </div>
+                  </div>
+                ) : devCode ? (
                   <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-warn/25 bg-warn/10 px-2.5 py-1.5 text-[0.7rem] text-warn">
                     <Sparkles size={13} />
                     {tx("Development code", "کد محیط توسعه")}: <span className="font-mono font-bold">{devCode}</span>

@@ -298,13 +298,36 @@ final class IdentityService
         return (string) Settings::get('identity.otp_delivery_mode', 'sms') === 'onscreen' ? 'onscreen' : 'sms';
     }
 
+    public static function otpDebugAutofill(): bool
+    {
+        return (bool) Settings::get('identity.otp_debug_autofill', true);
+    }
+
+    /** @return array{mode:string,sms_configured:bool,debug_mode:bool,debug_autofill:bool,auto_fallback:bool} */
+    public static function otpDeliveryInfo(): array
+    {
+        $debugMode = SmsService::devCodeEnabled();
+        return [
+            'mode' => self::otpDeliveryMode(),
+            'sms_configured' => SmsService::isConfigured(),
+            'debug_mode' => $debugMode,
+            'debug_autofill' => $debugMode && self::otpDebugAutofill(),
+            'auto_fallback' => self::otpDeliveryMode() !== 'onscreen'
+                && !SmsService::isConfigured()
+                && !SmsService::isProduction(),
+        ];
+    }
+
     public static function requestOtp(string $rawPhone, string $purpose, string $ipHash): array
     {
         if (!in_array($purpose, ['register', 'reset'], true)) {
             throw ApiException::validation(['purpose' => ['Purpose must be register or reset.']]);
         }
         $phone = self::normalizePhone($rawPhone);
-        $onscreen = self::otpDeliveryMode() === 'onscreen';
+        // Non-production environments without a configured SMS provider automatically fall back
+        // to on-screen verification. Production requires the explicit owner-controlled toggle.
+        $onscreen = self::otpDeliveryMode() === 'onscreen'
+            || (!SmsService::isConfigured() && !SmsService::isProduction());
         if ($purpose === 'reset' && $onscreen) {
             throw ApiException::forbidden('Password recovery is temporarily disabled while on-screen verification is active.', 'password_reset_disabled');
         }
@@ -356,8 +379,12 @@ final class IdentityService
         $result = ['sent' => true, 'phone' => $phone, 'expires_in' => $ttl * 60, 'resend_after' => $resend, 'delivery' => $onscreen ? 'onscreen' : 'sms'];
         if ($onscreen) {
             $result['onscreen_code'] = $code;
+            $result['autofill'] = true;
         } elseif (SmsService::devCodeEnabled()) {
             $result['debug_code'] = $code; // development-only log provider; never present in production
+            $result['autofill'] = self::otpDebugAutofill();
+        } else {
+            $result['autofill'] = false;
         }
         return $result;
     }

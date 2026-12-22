@@ -324,6 +324,7 @@ final class DashboardController extends Controller
             'identity' => [
                 'allow_registration' => ['bool'],
                 'otp_delivery_mode' => ['in', ['sms', 'onscreen']],
+                'otp_debug_autofill' => ['bool'],
                 'otp_ttl_minutes' => ['int', 2, 30],
                 'otp_resend_seconds' => ['int', 15, 600],
                 'otp_max_per_hour' => ['int', 1, 30],

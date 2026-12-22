@@ -52,7 +52,14 @@ Table `arion_users`:
 - Expired/consumed codes are cleaned by the retention job.
 - Provider selection via `ARION_SMS_PROVIDER` (or `SMS_DRIVER` alias):
   - `melipayamak` (default, intended for production): requires `MELIPAYAMAK_API_KEY` + `MELIPAYAMAK_FROM`, or `MELIPAYAMAK_USERNAME` + `MELIPAYAMAK_PASSWORD` (`MELIPAYAMAK_FROM` used when given). The adapter calls MeliPayamak's console/web-service SMS endpoints over HTTPS.
-  - `log` (development/testing only): writes the OTP to `backend/storage/logs/sms.log` and returns `debug_code` from the API. If `ARION_ENV=production`, the log provider is treated as not configured and rejected.
+  - `log` (development/testing only): writes the OTP to `backend/storage/logs/sms.log` and returns `debug_code` from the API (plus `autofill: true|false`). If `ARION_ENV=production`, the log provider is treated as not configured and rejected.
+
+### Debug auto-fill (development log provider)
+
+In non-production environments using the `log` SMS provider, the returned `debug_code` is auto-filled on the registration and password-recovery forms when `identity.otp_debug_autofill` is enabled (default `true`). The owner can turn this on/off from the Delivery mode panel in `/owner/identities` or via `PUT /api/v1/settings` with `{"identity":{"otp_debug_autofill":false}}`. When disabled, `debug_code` is still returned and shown as a badge, but the input is left empty for manual entry. This path never exists in production (`debug_code` is never returned there).
+
+In non-production environments where the SMS provider is not configured at all, OTP registration automatically falls back to on-screen verification (`delivery: "onscreen"`); production never performs this automatic fallback and requires the explicit owner toggle below.
+
 ### On-screen verification mode (owner-controlled fallback)
 
 When MeliPayamak SMS delivery is unavailable (for example while a service-line pattern awaits approval), the owner can switch `identity.otp_delivery_mode` to `onscreen` in `/owner/identities` (Delivery mode panel) or via `PUT /api/v1/settings` with `{"identity":{"otp_delivery_mode":"onscreen"}}`.
@@ -60,9 +67,9 @@ When MeliPayamak SMS delivery is unavailable (for example while a service-line p
 In `onscreen` mode:
 
 - OTP requests generate and store the normal hashed code plus a temporary `phone_verifications.onscreen_code` (cleared on verification/expiry) and **do not call the SMS provider**.
-- `POST /account/otp/request` returns `delivery: "onscreen"` and `onscreen_code`; the registration page auto-fills the code and shows an on-screen notice so registration completes without SMS.
+- `POST /account/otp/request` returns `delivery: "onscreen"`, `onscreen_code` and `autofill: true`; the registration page auto-fills the code and shows an on-screen notice so registration completes without SMS.
 - Password recovery is disabled: both `POST /account/otp/request` (`purpose: "reset"`) and `POST /account/password/reset` return `403 password_reset_disabled` with a clear message.
-- `GET /api/v1/identity/otp-preview` (owner) lists active on-screen codes with phone, purpose, attempts and expiry so the owner can monitor verification while the mode is on.
+- `GET /api/v1/identity/otp-preview` (owner) returns `mode`, `sms_configured`, `debug_mode`, `debug_autofill`, `auto_fallback` and `items` — active on-screen codes with phone, purpose, attempts and expiry — so the owner can monitor verification while the mode is on. The admin panel warns when the SMS provider is not connected and shows the debug auto-fill toggle when the log provider is active.
 - The owner can switch back to `sms` at any time from the same toggle. When MeliPayamak is delivering (e.g. after service-line pattern approval with `MELIPAYAMAK_BODY_ID`), turn on-screen mode off to restore real SMS and password recovery.
 
 ### Service-line patterns & unsubscribe suffix

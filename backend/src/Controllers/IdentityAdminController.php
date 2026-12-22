@@ -43,8 +43,7 @@ final class IdentityAdminController extends Controller
 
     public function otpPreview(Request $req, array $params): Response
     {
-        return Response::data([
-            'mode' => IdentityService::otpDeliveryMode(),
+        return Response::data(IdentityService::otpDeliveryInfo() + [
             'items' => IdentityService::otpPreview(),
         ]);
     }
