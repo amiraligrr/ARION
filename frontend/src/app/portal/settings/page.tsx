@@ -21,7 +21,7 @@ export default function PortalSettingsPage() {
   const [lastName, setLastName] = useState(user.last_name);
   const [username, setUsername] = useState(user.username);
   const [city, setCity] = useState(user.city ?? "");
-  const [gender, setGender] = useState(user.gender || "unspecified");
+  const [gender, setGender] = useState<"male" | "female">(user.gender === "female" ? "female" : "male");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarData, setAvatarData] = useState<string | null>(null);
   const [busyProfile, setBusyProfile] = useState(false);
@@ -156,13 +156,12 @@ export default function PortalSettingsPage() {
               {fieldErrors.city?.[0] ? <p className="field-error">{fieldErrors.city[0]}</p> : null}
             </div>
             <div>
-              <label className="label" htmlFor="ps-gender">{tx("Gender (optional)", "جنسیت (اختیاری)")}</label>
-              <select id="ps-gender" className="select" value={gender} onChange={(e) => setGender(e.target.value)}>
-                <option value="unspecified">{tx("Prefer not to say", "ترجیح می‌دهم نگویم")}</option>
-                <option value="male">{tx("Male", "مرد")}</option>
-                <option value="female">{tx("Female", "زن")}</option>
-                <option value="other">{tx("Other", "سایر")}</option>
+              <label className="label" htmlFor="ps-gender">{tx("Gender", "جنسیت")} <span className="text-bad">*</span></label>
+              <select id="ps-gender" className="select" value={gender} onChange={(e) => setGender(e.target.value === "female" ? "female" : "male")} required>
+                <option value="female">{tx("Female", "دختر")}</option>
+                <option value="male">{tx("Male", "پسر")}</option>
               </select>
+              {fieldErrors.gender?.[0] ? <p className="field-error">{fieldErrors.gender[0]}</p> : null}
             </div>
             <div>
               <label className="label">{tx("Phone number", "شماره تلفن")}</label>

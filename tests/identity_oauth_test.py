@@ -236,10 +236,12 @@ def main():
     code_b = b["data"]["debug_code"]
     st, b, _ = user_b.call("POST", "/account/otp/verify", {"phone": phone_b, "purpose": "register", "code": code_b}, expect=200)
     vt_b = b["data"]["verification_token"]
-    st, b, _ = user_b.call("POST", "/account/register", {"phone": phone_b, "verification_token": vt_b, "first_name": "Reza", "last_name": "Testi", "username": username_a, "password": PASS}, expect=422)
+    st, b, _ = user_b.call("POST", "/account/register", {"phone": phone_b, "verification_token": vt_b, "first_name": "Reza", "last_name": "Testi", "username": username_a, "password": PASS, "gender": "male"}, expect=422)
     check("duplicate username rejected", "username" in (b.get("error", {}).get("details", {}).get("fields", {})))
     username_b = f"user_{sfx}_b"
-    st, b, _ = user_b.call("POST", "/account/register", {"phone": phone_b, "verification_token": vt_b, "first_name": "Reza", "last_name": "Testi", "username": username_b, "password": PASS, "privacy": {"leaderboard_opt_in": False}}, expect=201)
+    st, b, _ = user_b.call("POST", "/account/register", {"phone": phone_b, "verification_token": vt_b, "first_name": "Reza", "last_name": "Testi", "username": username_b, "password": PASS, "privacy": {"leaderboard_opt_in": False}}, expect=422)
+    check("registration requires gender (female/male only)", "gender" in (b.get("error", {}).get("details", {}).get("fields", {})))
+    st, b, _ = user_b.call("POST", "/account/register", {"phone": phone_b, "verification_token": vt_b, "first_name": "Reza", "last_name": "Testi", "username": username_b, "password": PASS, "gender": "male", "privacy": {"leaderboard_opt_in": False}}, expect=201)
     user_b.csrf = b["data"]["csrf_token"]
     user_b_id = b["data"]["user"]["user_id"]
     cleanup_users.append((user_b_id, username_b))
@@ -571,7 +573,7 @@ def main():
     st, b, _ = owner.call("GET", f"/identity/accounts?search={username_a}", expect=200)
     check("owner searches ARION accounts", b["meta"]["total"] == 1 and b["data"][0]["user_id"] == user_a_id and "password_hash" not in json.dumps(b["data"][0]))
     st, b, _ = owner.call("GET", f"/identity/accounts/{user_a_id}", expect=200)
-    check("owner account detail shows sessions, consents, achievements, points, tickets", b["data"]["stats"]["achievements"] == 2 and b["data"]["stats"]["support_tickets"] >= 1 and "password_hash" not in json.dumps(b["data"]) and len(b["data"]["achievements"]) == 2)
+    check("owner account detail shows sessions, consents, achievements, points, tickets", b["data"]["stats"]["achievements"] == 2 and b["data"]["stats"]["support_tickets"] >= 1 and "password_hash" not in json.dumps(b["data"]) and len(b["data"]["achievements"]) == 2 and b["data"]["user"]["user_id"] == user_a_id)
     st, b, _ = owner.call("GET", f"/identity/consents?search={username_b}", expect=200)
     consent_b = b["data"][0] if b["data"] else None
     check("owner lists consents with scopes", consent_b is not None and consent_b["status"] == "active" and "phone" in consent_b["scopes"], str(b["data"])[:300])

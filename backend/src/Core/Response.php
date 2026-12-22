@@ -70,7 +70,19 @@ final class Response
     {
         $response = new self();
         $response->status = $status;
-        $response->headers = array_merge(['Location' => $location, 'Cache-Control' => 'no-store'], $headers);
+        $escaped = htmlspecialchars($location, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $body = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url='
+            . $escaped
+            . '"><title>Redirecting</title></head><body><p><a href="'
+            . $escaped
+            . '">Continue</a></p></body></html>';
+        $response->headers = array_merge([
+            'Location' => $location,
+            'Cache-Control' => 'no-store',
+            'Content-Type' => 'text/html; charset=utf-8',
+            'Content-Length' => (string) strlen($body),
+        ], $headers);
+        $response->body = $body;
         return $response;
     }
 

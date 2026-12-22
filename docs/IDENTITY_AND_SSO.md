@@ -29,7 +29,8 @@ Table `arion_users`:
 | `username` | Unique lowercase `^[a-z][a-z0-9_]{2,29}$`, reserved names blocked |
 | `first_name`, `last_name`, `display_name` | Display name defaults to `first_name last_name` |
 | `avatar_path` | Optional uploaded image under `uploads/avatars/` |
-| `city`, `gender` | Optional profile fields (`unspecified` default) |
+| `city` | Optional profile field |
+| `gender` | Required at registration; only `female` or `male` |
 | `password_hash` | Argon2id (`PASSWORD_ARGON2ID`) |
 | `status` | `active`, `suspended`, `pending_deletion` |
 | `privacy` | JSON: `leaderboard_opt_in` (default false), `public_profile` (default true) |
@@ -41,7 +42,7 @@ Table `arion_users`:
 1. `POST /api/v1/account/lookup` `{phone}` → `{phone, exists}` (rate-limited per IP and phone).
 2. `POST /api/v1/account/otp/request` `{phone, purpose:"register"}` → sends 6-digit code. Response includes `sent`, `phone`, `expires_in`, `resend_after`; in development with `ARION_SMS_PROVIDER=log` it also returns `debug_code` (never in production).
 3. `POST /api/v1/account/otp/verify` `{phone, purpose:"register", code}` → `{verification_token}` (single-use, hashed at rest).
-4. `POST /api/v1/account/register` with `phone`, `verification_token`, `first_name`, `last_name`, `username`, `password`, optional `city`, `gender`, `avatar`, `privacy`. On success a `arion_user_session` cookie is set and the response contains `user`, `csrf_token`, `expires_at`, `session_id`.
+4. `POST /api/v1/account/register` with `phone`, `verification_token`, `first_name`, `last_name`, `username`, `password`, required `gender` (`female` or `male`), optional `city`, `avatar`, `privacy`. On success a `arion_user_session` cookie is set and the response contains `user`, `csrf_token`, `expires_at`, `session_id`.
 
 `POST /api/v1/account/otp/request` with `purpose:"reset"` + `POST /api/v1/account/password/reset` implements forgot-password. Password reset revokes all user sessions and all OAuth tokens for the account.
 

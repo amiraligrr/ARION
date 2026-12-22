@@ -95,7 +95,7 @@ Strict validation of code/refresh ownership and expiry uses transactions with `F
 ## 9. Privacy & data lifecycle
 
 - Anonymous installation analytics continue unchanged. Central accounts link optionally via `installations.arion_user_id`; per-app isolation preserved for legacy external ids.
-- Collected account data is minimal: phone, username, first/last name, optional city/gender/avatar, password hash, privacy preferences, points/ledger, connected apps/consents, support tickets, sessions/OAuth tokens.
+- Collected account data is minimal: phone, username, first/last name, required gender (`female`/`male`), optional city/avatar, password hash, privacy preferences, points/ledger, connected apps/consents, support tickets, sessions/OAuth tokens.
 - Userinfo returns only claims allowed by granted scopes; phone requires explicit `phone` scope.
 - Leaderboard only opted-in active users with points; response fields limited to rank, public id, display name, username (if public profile), avatar URL, points.
 - IP addresses are HMAC-hashed (`ip_hash`) in logs/rate limits; raw IP not stored by app code.

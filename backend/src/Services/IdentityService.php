@@ -18,7 +18,7 @@ final class IdentityService
 {
     public const USER_COOKIE = 'arion_user_session';
     public const RESERVED_USERNAMES = ['admin', 'administrator', 'owner', 'amiraligrr', 'arion', 'support', 'root', 'system', 'official', 'help', 'api', 'security', 'moderator', 'staff'];
-    public const GENDERS = ['male', 'female', 'other', 'unspecified'];
+    public const GENDERS = ['male', 'female'];
     public const VERIFICATION_TOKEN_TTL_MINUTES = 20;
 
     // ───────────────────────────── Phone & helpers ─────────────────────────────
@@ -444,13 +444,31 @@ final class IdentityService
         if ($verification === null) {
             throw new ApiException(422, 'verification_required', 'Phone verification is required or has expired. Please verify your phone again.');
         }
+        $pre = [];
+        foreach (['first_name' => 'First name is required.', 'last_name' => 'Last name is required.', 'username' => 'Username is required.', 'password' => 'Password is required.'] as $field => $msg) {
+            if (!is_string($data[$field] ?? null) || trim((string) $data[$field]) === '') {
+                $pre[$field][] = $msg;
+            }
+        }
+        $genderInput = $data['gender'] ?? null;
+        if (!is_string($genderInput) || trim($genderInput) === '') {
+            $pre['gender'][] = 'Gender is required. Please choose female or male.';
+        } elseif (!in_array(trim($genderInput), self::GENDERS, true)) {
+            $pre['gender'][] = 'Gender must be female or male.';
+        }
+        if (!isset($pre['username']) && !preg_match('/^[a-z][a-z0-9_]{2,29}$/', trim((string) $data['username']))) {
+            $pre['username'][] = 'Username must start with a letter and contain only lowercase letters, numbers and underscores (3-30 characters).';
+        }
+        if ($pre !== []) {
+            throw ApiException::validation($pre);
+        }
         $v = Validator::validate($data, [
             'first_name' => 'required|string|min:1|max:80',
             'last_name' => 'required|string|min:1|max:80',
             'username' => 'required|string|min:3|max:30|regex:/^[a-z][a-z0-9_]{2,29}$/',
             'password' => 'required|string|min:8|max:200',
             'city' => 'nullable|string|max:100',
-            'gender' => 'nullable|string|in:male,female,other,unspecified',
+            'gender' => 'required|string|in:' . implode(',', self::GENDERS),
             'avatar' => 'nullable|string',
             'privacy' => 'nullable|array',
         ]);
@@ -480,7 +498,7 @@ final class IdentityService
                  VALUES (?, ?, UTC_TIMESTAMP(), ?, ?, ?, ?, ?, ?, ?, ?, "active", ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
                 [
                     $publicId, $phone, $username, $v['first_name'], $v['last_name'], $displayName, $avatarPath,
-                    isset($v['city']) ? $v['city'] : null, $v['gender'] ?? 'unspecified',
+                    isset($v['city']) ? $v['city'] : null, $v['gender'],
                     password_hash($v['password'], PASSWORD_ARGON2ID), json_encode($privacy, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 ]
             );
@@ -600,10 +618,11 @@ final class IdentityService
             $updates['city'] = $city === null || trim((string) $city) === '' ? null : trim((string) $city);
         }
         if (array_key_exists('gender', $data)) {
-            if (!in_array($data['gender'], self::GENDERS, true)) {
-                throw ApiException::validation(['gender' => ['Invalid gender option.']]);
+            $gender = is_string($data['gender']) ? trim($data['gender']) : '';
+            if (!in_array($gender, self::GENDERS, true)) {
+                throw ApiException::validation(['gender' => ['Gender must be female or male.']]);
             }
-            $updates['gender'] = $data['gender'];
+            $updates['gender'] = $gender;
         }
         $oldAvatar = $user['avatar_path'] ?? null;
         $newAvatar = null;
@@ -797,7 +816,9 @@ final class IdentityService
     public static function adminDetail(array $user): array
     {
         $id = (int) $user['id'];
-        $data = self::serialize($user, false, true);
+        $serialized = self::serialize($user, false, true);
+        $data = $serialized;
+        $data['user'] = $serialized;
         $data['last_login_at'] = $user['last_login_at'];
         $data['stats'] = [
             'connected_apps' => (int) Database::value("SELECT COUNT(*) FROM user_app_connections WHERE user_id = ? AND status = 'connected'", [$id]),
