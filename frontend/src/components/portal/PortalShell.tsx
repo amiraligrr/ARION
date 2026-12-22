@@ -161,10 +161,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <div className="grid-overlay" />
 
         {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 start-0 z-40 hidden w-[252px] flex-col border-e border-line bg-panel2/80 backdrop-blur-2xl lg:flex">
-          <div className="px-4 pb-4 pt-5">
+        <aside className="portal-sidebar fixed inset-y-0 start-0 z-40 hidden w-[264px] flex-col border-e border-line backdrop-blur-2xl lg:flex">
+          <div className="px-5 pb-4 pt-5">
             <Link href="/" className="block">
-              <ArionLogo size={34} subtitle={tx("User Portal", "پرونده کاربری")} />
+              <ArionLogo size={36} subtitle={tx("User Portal", "پرونده کاربری")} />
             </Link>
           </div>
           <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
@@ -184,13 +184,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
               })}
             </div>
           </nav>
-          <div className="mx-3 mb-3 rounded-lg border border-line bg-input p-3.5">
+          <div className="mx-3 mb-3 rounded-2xl border border-white/15 bg-white/[0.05] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl">
             <div className="flex items-center gap-2 text-[0.68rem] font-medium text-muted">
               <Sparkles size={13} className="text-accent" />
               {tx("Points balance", "موجودی امتیاز")}
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="ds-mono text-2xl font-bold text-fg">{user.points_balance}</span>
+              <span className="glass-highlight-text ds-mono text-2xl font-bold">{user.points_balance}</span>
               <span className="text-[0.66rem] text-faint">{tx("points", "امتیاز")}</span>
             </div>
             <Link href="/portal/points/" className="mt-2 inline-flex items-center gap-1 text-[0.68rem] font-medium text-accent hover:underline">
@@ -198,7 +198,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
           <div className="border-t border-line px-3 py-3">
-            <div className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
+            <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-2.5 py-2">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-linestrong bg-accent/15 text-sm font-bold text-fg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
@@ -214,13 +214,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <div className="flex min-h-screen flex-col transition-[padding] duration-300 lg:ps-[252px]">
+        <div className="flex min-h-screen flex-col transition-[padding] duration-300 lg:ps-[264px]">
           <header className="sticky top-0 z-30 border-b border-line bg-bg/70 backdrop-blur-2xl">
             <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
               <Link href="/" className="min-w-0 lg:hidden">
                 <ArionLogo size={32} showWordmark subtitle={tx("User Portal", "پرونده کاربری")} />
               </Link>
-              <div className="hidden min-w-0 flex-1 items-center gap-2 text-sm text-muted lg:flex">
+              <div className="hidden min-w-0 flex-1 items-center gap-2.5 text-sm text-muted lg:flex">
                 <span className="ds-chip">
                   <span className="status-dot status-dot-ok" />
                   {tx("Signed in with ARION", "واردشده با ARION")}
@@ -239,25 +239,18 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
+          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-32 pt-6 sm:px-6 sm:pb-36 lg:px-8 lg:pb-10">{children}</main>
         </div>
 
-        {/* Mobile bottom navigation */}
-        <nav className="portal-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-linestrong bg-panel2/95 backdrop-blur-xl lg:hidden">
-          <div className="ds-scroll-x flex items-stretch gap-0.5 px-1.5 pt-1.5">
+        {/* Mobile floating dock navigation */}
+        <nav className="portal-bottom-nav fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom),0.55rem)] pt-1 lg:hidden">
+          <div className="portal-dock ds-scroll-x mx-auto flex max-w-[560px] items-stretch gap-1 rounded-[22px] p-1.5">
             {PORTAL_NAV.map((item) => {
               const Icon = item.icon;
               const active = isPortalActive(pathname, item.href);
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex min-w-[62px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[0.6rem] font-medium transition",
-                    active ? "border border-accent/25 bg-accent/10 text-fg" : "border border-transparent text-muted hover:text-fg",
-                  )}
-                >
-                  <Icon size={18} className={active ? "text-accent" : ""} />
+                <Link key={item.href} href={item.href} data-active={active ? "true" : "false"}>
+                  <Icon size={18} />
                   <span className="truncate">{tx(item.labelEn, item.shortFa)}</span>
                 </Link>
               );

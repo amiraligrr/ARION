@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, BadgeCheck, CheckCircle2, Eye, EyeOff, KeyRound, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -9,9 +10,18 @@ import { AccountShell } from "@/components/account/AccountShell";
 
 type Step = "phone" | "otp" | "reset" | "done";
 
-export default function ForgotPasswordPage() {
+function safeReturn(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/portal/";
+  if (raw.startsWith("/account/login") || raw.startsWith("/account/forgot-password")) return "/portal/";
+  return raw;
+}
+
+function ForgotPasswordContent() {
   const { lang } = useI18n();
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
+  const searchParams = useSearchParams();
+  const returnTo = safeReturn(searchParams.get("return"));
+  const loginHref = `/account/login/?return=${encodeURIComponent(returnTo)}`;
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -149,7 +159,7 @@ export default function ForgotPasswordPage() {
             <CheckCircle2 size={20} className="shrink-0" />
             {tx("Your password has been reset successfully.", "رمز عبور شما با موفقیت بازیابی شد.")}
           </div>
-          <Link href="/account/login/" className="btn btn-primary btn-lg w-full gap-2">
+          <Link href={loginHref} className="btn btn-primary btn-lg w-full gap-2">
             <KeyRound size={17} />
             {tx("Sign in with new password", "ورود با رمز جدید")}
           </Link>
@@ -301,12 +311,20 @@ export default function ForgotPasswordPage() {
 
           <div className="mt-6 text-center text-xs text-muted">
             {tx("Remembered your password?", "رمز عبور را به یاد آوردید؟")}{" "}
-            <Link href="/account/login/" className="font-semibold text-accent hover:underline">
+            <Link href={loginHref} className="font-semibold text-accent hover:underline">
               {tx("Back to sign in", "بازگشت به ورود")}
             </Link>
           </div>
         </>
       )}
     </AccountShell>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordContent />
+    </Suspense>
   );
 }

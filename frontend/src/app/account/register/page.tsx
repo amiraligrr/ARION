@@ -715,7 +715,7 @@ function RegisterContent() {
 
       <div className="mt-6 text-center text-xs text-muted">
         {tx("Already have an account?", "از قبل حساب دارید؟")}{" "}
-        <Link href="/account/login/" className="font-semibold text-accent hover:underline">
+        <Link href={`/account/login/?return=${encodeURIComponent(returnTo)}`} className="font-semibold text-accent hover:underline">
           {tx("Sign in", "وارد شوید")}
         </Link>
       </div>

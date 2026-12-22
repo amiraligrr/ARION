@@ -48,11 +48,12 @@ interface LogoProps {
   size?: number;
   showWordmark?: boolean;
   subtitle?: string;
+  subtitleClassName?: string;
   className?: string;
   markClassName?: string;
 }
 
-export function ArionLogo({ size = 36, showWordmark = true, subtitle, className, markClassName }: LogoProps) {
+export function ArionLogo({ size = 36, showWordmark = true, subtitle, subtitleClassName, className, markClassName }: LogoProps) {
   const { t } = useI18n();
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
@@ -60,7 +61,7 @@ export function ArionLogo({ size = 36, showWordmark = true, subtitle, className,
       {showWordmark && (
         <div className="min-w-0 leading-none">
           <div className="text-gradient text-[1.35rem] font-extrabold tracking-[0.14em]">ARION</div>
-          <div className="mt-1 truncate text-[0.62rem] font-medium tracking-wide text-muted">{subtitle ?? t("nav.ecosystem")}</div>
+          <div className={cn("mt-1 truncate text-[0.62rem] font-medium tracking-wide text-muted", subtitleClassName)}>{subtitle ?? t("nav.ecosystem")}</div>
         </div>
       )}
     </div>

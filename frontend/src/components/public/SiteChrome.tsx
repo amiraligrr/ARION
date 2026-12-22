@@ -13,22 +13,28 @@ export function PublicHeader() {
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/88 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-1 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
         <Link href="/" className="shrink-0" aria-label="ARION home">
-          <ArionLogo size={32} subtitle={tx("Apps covered by ARION", "اپلیکیشن‌های تحت پوشش ARION")} />
+          <ArionLogo
+            size={29}
+            className="gap-2 sm:gap-2.5"
+            subtitle={tx("Apps covered by ARION", "اپلیکیشن‌های تحت پوشش ARION")}
+            subtitleClassName="hidden sm:block"
+          />
         </Link>
         <nav className="ms-4 hidden items-center gap-6 md:flex" aria-label="Main navigation">
           <a href="#overview" className="ds-nav-link">{tx("Overview", "معرفی")}</a>
           <a href="#ecosystem" className="ds-nav-link">{tx("Applications", "اپلیکیشن‌ها")}</a>
           <a href="#tools" className="ds-nav-link">{tx("Tools", "ابزارها")}</a>
         </nav>
-        <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
-          <PrefsToggles className="hidden sm:flex" compact />
-          <Link href="/account/login/" className="btn btn-ghost btn-sm gap-1.5">
-            <LogIn size={14} /> {tx("Sign in", "ورود")}
+        <div className="ms-auto flex items-center gap-1 sm:gap-2">
+          <PrefsToggles compact />
+          <Link href="/account/login/" className="btn btn-ghost btn-icon h-8! w-8! px-0! sm:w-auto sm:gap-1.5 sm:px-3!" aria-label={tx("Sign in", "ورود")}>
+            <LogIn size={14} /> <span className="hidden sm:inline">{tx("Sign in", "ورود")}</span>
           </Link>
-          <Link href="/account/register/" className="btn btn-primary btn-sm">
-            {tx("Create account", "ساخت حساب")}
+          <Link href="/account/register/" className="btn btn-primary btn-sm px-2.5! text-[0.72rem] sm:px-3.5! sm:text-[0.76rem]!">
+            <span className="sm:hidden">{tx("Sign up", "ثبت‌نام")}</span>
+            <span className="hidden sm:inline">{tx("Create account", "ساخت حساب")}</span>
           </Link>
         </div>
       </div>

@@ -43,8 +43,10 @@ export function AccountShell({
   ];
 
   return (
-    <div className="user-skin relative flex min-h-screen flex-col">
+    <div className="user-skin relative flex min-h-screen flex-col overflow-hidden">
       <div className="app-bg" />
+      <div className="hero-orb start-[-8%] top-[6%] h-72 w-72 bg-violet-500/35" />
+      <div className="hero-orb end-[4%] bottom-[-8%] h-64 w-64 bg-cyan-400/25" />
       <div className="relative z-10 mx-auto grid w-full max-w-[1280px] flex-1 items-stretch gap-0 px-3 py-4 sm:px-6 sm:py-6 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:px-8 lg:py-10">
         {/* Brand / editorial side */}
         <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:border-e lg:border-line lg:pe-12">

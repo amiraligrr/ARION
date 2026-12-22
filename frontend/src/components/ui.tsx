@@ -446,7 +446,7 @@ export function StatCard({
     muted: "from-white/10 to-white/5 text-muted border-line",
   };
   return (
-    <div className="panel group relative overflow-hidden p-4 transition duration-300 hover:border-linestrong sm:p-5">
+    <div className="panel stat-card group relative overflow-hidden p-4 transition duration-300 hover:border-linestrong sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium leading-5 text-muted">{label}</p>

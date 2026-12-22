@@ -38,27 +38,31 @@ export default function PortalOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <section className="ds-glass-strong relative overflow-hidden p-5 sm:p-7">
-        <div className="orb end-[-10%] top-[-70%] h-64 w-64 bg-violet-600/45" />
+      <section className="portal-hero ds-glass-strong relative overflow-hidden p-5 sm:p-7">
+        <div className="orb end-[-8%] top-[-80%] h-72 w-72 bg-violet-500/50" />
+        <div className="orb bottom-[-90%] start-[18%] h-64 w-64 bg-cyan-400/30" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
-            <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-linestrong bg-accent/15">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
+            <span className="avatar-ring relative h-[72px] w-[72px] shrink-0 rounded-[24px]">
+              <span className="block h-full w-full overflow-hidden rounded-[22px]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
+              </span>
             </span>
             <div className="min-w-0">
               <div className="ds-eyebrow">{tx("ARION Portal", "پرونده کاربری ARION")}</div>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-fg">
-                {tx("Welcome back,", "خوش آمدید،")} {user.display_name || user.username}
+              <h1 className="mt-1.5 text-[1.45rem] font-extrabold leading-tight tracking-tight text-fg sm:text-2xl">
+                {tx("Welcome back,", "خوش آمدید،")} <span className="glass-highlight-text">{user.display_name || user.username}</span>
               </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[0.7rem] text-muted">
                 <span className="ds-chip"><BadgeCheck size={12} className="text-ok" />@{user.username}</span>
                 {user.phone_verified ? <span className="ds-chip"><ShieldMini />{tx("Phone verified", "شماره تأییدشده")}</span> : null}
                 {user.city ? <span className="ds-chip">{user.city}</span> : null}
+                <span className="ds-chip"><Coins size={12} className="text-accent" />{formatNumber(user.points_balance, lang)} {tx("points", "امتیاز")}</span>
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">
             <Link href="/portal/apps/" className="btn btn-primary btn-sm gap-1.5">
               <Smartphone size={14} /> {tx("Connected apps", "اپ‌های متصل")}
             </Link>
@@ -69,7 +73,7 @@ export default function PortalOverviewPage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         <StatCard label={tx("Connected apps", "اپ‌های متصل")} value={formatNumber(s.connected_apps, lang)} icon={Smartphone} tone="info" />
         <StatCard
           label={tx("Points balance", "موجودی امتیاز")}

@@ -109,17 +109,20 @@ export function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section id="overview" className="scroll-mt-20 border-b border-line">
-          <div className="mx-auto w-full max-w-[1040px] px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-24">
+        <section id="overview" className="relative scroll-mt-20 overflow-hidden border-b border-line">
+          <div className="hero-orb start-[4%] top-[-16%] h-72 w-72 bg-violet-500/50 sm:h-96 sm:w-96" />
+          <div className="hero-orb end-[2%] top-[12%] h-64 w-64 bg-cyan-400/35 sm:h-80 sm:w-80" />
+          <div className="hero-orb start-[38%] bottom-[-30%] h-72 w-72 bg-fuchsia-500/30" />
+          <div className="relative mx-auto w-full max-w-[1040px] px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-24">
             <div className="ds-chip mx-auto mb-5 w-fit gap-2 border-white/20! bg-white/10! px-3.5! py-1.5! text-[0.7rem]!">
               <Sparkles size={13} className="text-accent" />
               {tx("One ARION account · Apps covered by ARION", "یک حساب ARION · اپلیکیشن‌های تحت پوشش ARION")}
             </div>
-            <h1 className="ds-hero-title mx-auto max-w-4xl text-[2.6rem] text-fg sm:text-5xl lg:text-[3.9rem]">
+            <h1 className="ds-hero-title mx-auto max-w-4xl text-[2.55rem] text-fg sm:text-5xl lg:text-[4rem]">
               {tx("One account for", "یک حساب برای")}
               <span className="glass-highlight-text mt-1 block">{tx("every app covered by ARION.", "همه اپلیکیشن‌های تحت پوشش ARION.")}</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-[0.92rem] leading-8 text-muted">
+            <p className="mx-auto mt-6 max-w-2xl text-[0.94rem] leading-8 text-muted">
               {tx(
                 "ARION brings sign-in, connected apps, achievements and support into one place for the applications under its coverage. Only the apps owned and built by Amiraligrr are covered by ARION.",
                 "ARION ورود، اپلیکیشن‌های متصل، دستاوردها و پشتیبانی را برای اپلیکیشن‌های تحت پوشش خود در یک جا جمع می‌کند. فقط اپلیکیشن‌هایی که توسط Amiraligrr ساخته و مدیریت می‌شوند تحت پوشش ARION قرار دارند.",
@@ -133,6 +136,18 @@ export function LandingPage() {
               <Link href="/account/login/" className="btn btn-secondary btn-lg">
                 {tx("Sign in", "ورود به حساب")}
               </Link>
+            </div>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.7rem] text-muted">
+              {[
+                tx("One shared account", "یک حساب مشترک"),
+                tx("Phone verified", "تأیید با شماره تلفن"),
+                tx("Private by default", "حریم خصوصی پیش‌فرض"),
+              ].map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={13} className="text-ok" />
+                  {item}
+                </span>
+              ))}
             </div>
           </div>
         </section>
@@ -193,7 +208,7 @@ export function LandingPage() {
                         <span className="badge badge-muted">{tx(release.en, release.fa)}</span>
                       </div>
                       <div className="mt-4 flex items-start gap-3.5">
-                        <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-input">
+                        <span className="app-card-media h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-input">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={app.icon_url} alt={app.name} className="h-full w-full object-cover" />
                         </span>
@@ -226,6 +241,17 @@ export function LandingPage() {
                     </article>
                   );
                 })}
+                {Array.from({ length: Math.max(0, Math.min(2, 3 - items.length)) }).map((_, idx) => (
+                  <div key={`more-${idx}`} className="flex min-h-[200px] flex-col items-center justify-center rounded-3xl border border-dashed border-line bg-white/[0.025] p-6 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-white/[0.05] text-accent">
+                      <Sparkles size={20} />
+                    </span>
+                    <div className="mt-4 text-sm font-semibold text-fg">{tx("More apps are on the way", "اپلیکیشن‌های بیشتری در راه هستند")}</div>
+                    <p className="mt-1.5 max-w-[230px] text-xs leading-6 text-muted">
+                      {tx("New apps covered by ARION will appear here as they are released.", "اپلیکیشن‌های جدید تحت پوشش ARION با انتشار، همین‌جا نمایش داده می‌شوند.")}
+                    </p>
+                  </div>
+                ))}
               </div>
             )}
             <p className="mt-6 flex items-start gap-2 text-[0.68rem] leading-5 text-faint">
@@ -255,10 +281,10 @@ export function LandingPage() {
               {benefits.map((b, i) => {
                 const Icon = b.icon;
                 return (
-                  <div key={b.title} className="flex items-start gap-4 border-t border-line py-5">
-                    <span className="ds-number pt-1">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-input text-accent">
-                      <Icon size={16} />
+                  <div key={b.title} className="group -mx-3 flex items-start gap-4 rounded-2xl border-t border-line px-3 py-5 transition hover:bg-white/[0.04]">
+                    <span className="ds-number mt-0.5">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-violet-500/35 via-fuchsia-500/20 to-cyan-400/25 text-white shadow-[0_10px_24px_-16px_rgba(168,85,247,0.9)]">
+                      <Icon size={17} />
                     </span>
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold leading-6 text-fg">{b.title}</h3>
@@ -276,8 +302,8 @@ export function LandingPage() {
                   const Icon = step.icon;
                   return (
                     <div key={step.title} className="flex items-start gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-input text-accent">
-                        <Icon size={14} />
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-cyan-400/30 via-violet-500/25 to-fuchsia-500/25 text-white">
+                        <Icon size={15} />
                       </span>
                       <div className="min-w-0">
                         <h3 className="flex items-baseline gap-2 text-xs font-semibold text-fg">
@@ -314,9 +340,9 @@ export function LandingPage() {
                     {tx("Apps, progress and support in one place.", "اپ‌ها، پیشرفت و پشتیبانی در یک جا.")}
                   </p>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   {previewRows.map((row) => (
-                    <span key={row.label} className="inline-flex items-center gap-1.5 text-xs">
+                    <span key={row.label} className="ds-chip inline-flex items-center gap-1.5 py-1! text-xs">
                       <row.icon size={13} className="shrink-0 text-accent" />
                       <span className="text-faint">{row.label}:</span>
                       <span className="font-semibold text-fg">{row.value}</span>

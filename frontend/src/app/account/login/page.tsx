@@ -115,7 +115,7 @@ function LoginContent() {
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <label className="label mb-0" htmlFor="login-password">{tx("Password", "رمز عبور")}</label>
-            <Link href="/account/forgot-password/" className="text-[0.72rem] font-medium text-accent hover:underline">
+            <Link href={`/account/forgot-password/?return=${encodeURIComponent(returnTo)}`} className="text-[0.72rem] font-medium text-accent hover:underline">
               {tx("Forgot password?", "رمز عبور را فراموش کرده‌اید؟")}
             </Link>
           </div>
@@ -153,7 +153,7 @@ function LoginContent() {
       <div className="mt-6 space-y-3 text-center text-xs text-muted">
         <p>
           {tx("New to ARION?", "تازه‌وارد ARION هستید؟")}{" "}
-          <Link href="/account/register/" className="font-semibold text-accent hover:underline">
+          <Link href={`/account/register/?return=${encodeURIComponent(returnTo)}`} className="font-semibold text-accent hover:underline">
             {tx("Create an account", "ساخت حساب کاربری")}
           </Link>
         </p>
