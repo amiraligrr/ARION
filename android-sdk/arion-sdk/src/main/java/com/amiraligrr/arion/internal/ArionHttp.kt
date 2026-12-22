@@ -81,7 +81,13 @@ internal class ArionHttp(
                 setRequestProperty("X-ARION-Key", apiKey)
                 setRequestProperty("X-ARION-SDK-Version", ArionSdk.VERSION)
                 setRequestProperty("User-Agent", "ARION-Android-SDK/${ArionSdk.VERSION} (Android ${android.os.Build.VERSION.RELEASE})")
-                extraHeaders.forEach { (k, v) -> setRequestProperty(k, v) }
+                extraHeaders.forEach { (k, v) ->
+                    setRequestProperty(k, v)
+                    // Some shared-host proxies strip the standard Authorization header; mirror it for ARION.
+                    if (k.equals("Authorization", ignoreCase = true)) {
+                        setRequestProperty("X-ARION-Authorization", v)
+                    }
+                }
                 if (body != null) {
                     doOutput = true
                     setRequestProperty("Content-Type", contentType)

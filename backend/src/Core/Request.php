@@ -91,7 +91,9 @@ final class Request
 
     public function bearerToken(): ?string
     {
-        $auth = $this->header('authorization');
+        // Shared hosting proxies may strip the standard Authorization header; the Android SDK
+        // mirrors it in X-ARION-Authorization so bearer authentication still reaches PHP.
+        $auth = $this->header('authorization') ?? $this->header('x-arion-authorization');
         if ($auth !== null && preg_match('/^Bearer\s+(.+)$/i', trim($auth), $m)) {
             return trim($m[1]);
         }

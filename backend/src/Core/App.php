@@ -73,7 +73,7 @@ final class App
         $response->headers['Access-Control-Allow-Origin'] = $origin;
         $response->headers['Access-Control-Allow-Credentials'] = 'true';
         $response->headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-        $response->headers['Access-Control-Allow-Headers'] = 'Content-Type, X-CSRF-Token, X-ARION-Key, Authorization, If-None-Match, X-ARION-SDK-Version';
+        $response->headers['Access-Control-Allow-Headers'] = 'Content-Type, X-CSRF-Token, X-ARION-Key, Authorization, X-ARION-Authorization, If-None-Match, X-ARION-SDK-Version';
         $response->headers['Access-Control-Expose-Headers'] = 'X-Request-Id, X-RateLimit-Limit, X-RateLimit-Remaining, ETag, Retry-After';
         $response->headers['Access-Control-Max-Age'] = '600';
         $response->headers['Vary'] = 'Origin';
