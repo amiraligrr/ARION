@@ -20,8 +20,7 @@ export function PublicHeader() {
         <nav className="ms-4 hidden items-center gap-6 md:flex" aria-label="Main navigation">
           <a href="#overview" className="ds-nav-link">{tx("Overview", "معرفی")}</a>
           <a href="#ecosystem" className="ds-nav-link">{tx("Applications", "اپلیکیشن‌ها")}</a>
-          <a href="#how-it-works" className="ds-nav-link">{tx("How it works", "چطور کار می‌کند")}</a>
-          <a href="#account" className="ds-nav-link">{tx("Account", "حساب کاربری")}</a>
+          <a href="#tools" className="ds-nav-link">{tx("Tools", "ابزارها")}</a>
         </nav>
         <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
           <PrefsToggles className="hidden sm:flex" compact />
@@ -51,18 +50,13 @@ export function PublicFooter() {
               "ARION لایه مشترک حساب کاربری، پیشرفت و پشتیبانی برای اپلیکیشن‌های تحت پوشش خود است.",
             )}
           </p>
-          <div dir="ltr" className="mt-6 space-y-1 text-start">
-            <p className="text-[0.7rem] font-semibold text-fg">Powered by ARION</p>
-            <p className="text-[0.66rem] leading-5 text-muted">(Amiraligrr Resource &amp; Infrastructure Operations Network)</p>
-            <p className="text-[0.64rem] italic leading-5 text-faint">founded by Amiraligrr , for everyone , everywhere</p>
-          </div>
         </div>
         <FooterCol
           title={tx("ARION", "ARION")}
           links={[
             { label: tx("Overview", "معرفی"), href: "/#overview" },
             { label: tx("Applications", "اپلیکیشن‌ها"), href: "/#ecosystem" },
-            { label: tx("How it works", "چطور کار می‌کند"), href: "/#how-it-works" },
+            { label: tx("Tools", "ابزارها"), href: "/#tools" },
             { label: tx("Create account", "ساخت حساب"), href: "/account/register/" },
           ]}
         />

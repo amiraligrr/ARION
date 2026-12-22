@@ -240,12 +240,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </header>
 
           <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
-
-          <footer className="hidden border-t border-line/70 px-6 py-4 text-center lg:block">
-            <p className="text-[0.68rem] text-faint" dir="ltr">
-              Powered by ARION (Amiraligrr Resource &amp; Infrastructure Operations Network) · founded by Amiraligrr , for everyone , everywhere
-            </p>
-          </footer>
         </div>
 
         {/* Mobile bottom navigation */}

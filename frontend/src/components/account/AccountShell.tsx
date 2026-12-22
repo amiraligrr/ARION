@@ -105,11 +105,6 @@ export function AccountShell({
           </div>
         </div>
       </div>
-      <footer className="relative z-10 border-t border-line px-4 py-4 text-center">
-        <p dir="ltr" className="text-[0.62rem] leading-5 text-faint">
-          Powered by ARION (Amiraligrr Resource &amp; Infrastructure Operations Network) · founded by Amiraligrr , for everyone , everywhere
-        </p>
-      </footer>
     </div>
   );
 }

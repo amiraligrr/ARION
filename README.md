@@ -607,7 +607,7 @@ Full guide: [`docs/deployment.md`](docs/deployment.md) · Backup/restore: [`docs
 
 - **Hybrid design system (v1.2)**: the **owner/admin console** keeps the classic ARION v1.0 deep-navy/violet glass styling (restored as before). The **user-facing surfaces** — public landing, account/auth pages and the user portal — use a new aurora-glass Gen-Z skin: animated aurora background, frosted glass cards (`backdrop-filter`), vibrant violet→pink→cyan gradient buttons/headlines, pill chips, rounded icon controls, dark/light themes and pre-paint theme/language script. Both share EN/FA and RTL/LTR support.
 - **Three connected surfaces**:
-  - **Public landing `/`** — aurora-glass consumer overview: “One account for every app covered by ARION”, live published app catalog from `/public/apps`, glass benefit/step cards, how-it-works section and gradient CTAs. No developer section, code or technical endpoints; official attribution appears once in the footer. Full SEO metadata, Open Graph/Twitter image, JSON-LD, sitemap, robots and web manifest included.
+  - **Public landing `/`** — aurora-glass consumer overview: “One account for every app covered by ARION”, live published app catalog from `/public/apps`, compact borderless **ARION tools** rows for benefits and how-it-works, and a borderless account summary/CTA lower on the page. No developer section, code or technical endpoints; no footer Amiraligrr attribution block. Full SEO metadata, Open Graph/Twitter image, JSON-LD, sitemap, robots and web manifest included.
   - **ARION User Portal `/portal/*`** — 9 sections: Overview · Connected apps · Activity · Achievements · Points · Leaderboard · Support · Profile & privacy · Security; desktop sidebar + mobile bottom navigation; EN/FA, RTL/LTR, dark/light/system.
   - **Owner Console `/owner/*`** — all existing pages upgraded plus **ARION Accounts**, **SSO & OAuth**, **Consents**, **Gamification** (achievements, point rules, ledger, adjustments, leaderboard, snapshots) and **Support Center**; overview includes ecosystem identity metrics; notification links point to the new routes.
 - **Account flows `/account/*`** — multi-step registration with phone lookup + OTP + verification + profile + password + privacy, login with return-to-OAuth handling, forgot password with OTP, and OAuth consent screen showing exact app + scope descriptions.
@@ -676,9 +676,9 @@ Status of verification is recorded in [`docs/testing.md`](docs/testing.md). Only
 
 ## Public website & SEO
 
-- `/` is a consumer-facing, non-technical overview of ARION: one account for every app covered by ARION, covered applications from `/public/apps`, account benefits, how it works and calls to action. The developer section, OAuth endpoints and code snippets are intentionally absent from the public page.
+- `/` is a minimal, consumer-facing, non-technical overview of ARION: a clean hero, covered applications from `/public/apps`, an **ARION tools** section (account benefits and the three how-it-works steps as compact rows), and a borderless account summary with calls to action placed lower on the page. The developer section, OAuth endpoints and code snippets are intentionally absent from the public page.
 - Only applications owned and built by Amiraligrr are covered by ARION; this is stated plainly on the landing page.
-- Official ARION attribution is shown once, clearly in the footer (`Powered by ARION`, network name and founding line), not repeated across headers, hero sections or forms.
+- All published apps in `/public/apps` are listed visibly in the Applications section. The old footer attribution block (Amiraligrr network/founding lines) has been removed per owner request; the landing footer keeps only the ARION logo, short description, navigation links and copyright.
 - SEO: per-route metadata/titles, canonical URL, bilingual keywords, Open Graph + Twitter cards with `brand/arion-og.jpg` (1200×675), JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`), `robots.txt`, `sitemap.xml`, web app manifest, noindex for owner/portal/consent routes, and semantic headings/landmarks.
 
 ## Design principles

@@ -32,7 +32,6 @@ import { useApi } from "@/lib/hooks";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useAuth } from "@/components/providers";
 import { AppShell } from "@/components/shell/AppShell";
-import { PoweredByArion } from "@/components/brand/Logo";
 import { ActivityChart, MiniAreaChart } from "@/components/charts";
 import { Button, Dot, EmptyState, ErrorBlock, LoadingBlock, Panel, StatCard, StatusBadge } from "@/components/ui";
 
@@ -615,10 +614,6 @@ export default function OverviewPage() {
               </div>
             )}
           </Panel>
-        </div>
-
-        <div className="flex flex-col items-center gap-1.5 pt-2 text-center">
-          <PoweredByArion variant="compact" align="center" className="opacity-80" />
         </div>
       </div>
     </AppShell>

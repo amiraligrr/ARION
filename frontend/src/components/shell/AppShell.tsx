@@ -79,11 +79,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className={cn("flex min-h-screen flex-col transition-[padding] duration-300", collapsed ? "lg:ps-[84px]" : "lg:ps-[268px]")}>
         <Topbar onOpenMenu={() => setMobileOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
         <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-10 pt-6 sm:px-6 lg:px-8">{children}</main>
-        <footer className="border-t border-line/70 px-4 py-4 text-center sm:px-6">
-          <p className="text-[0.68rem] text-faint" dir="ltr">
-            Powered by ARION (Amiraligrr Resource &amp; Infrastructure Operations Network) · founded by Amiraligrr , for everyone , everywhere
-          </p>
-        </footer>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
