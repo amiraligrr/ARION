@@ -231,7 +231,7 @@ def main():
                 k, v = line.split("=", 1)
                 local_env[k.strip()] = v.strip()
     sms_values = {}
-    for sms_key in ("MELIPAYAMAK_API_KEY", "MELIPAYAMAK_FROM", "MELIPAYAMAK_USERNAME", "MELIPAYAMAK_PASSWORD"):
+    for sms_key in ("MELIPAYAMAK_API_KEY", "MELIPAYAMAK_FROM", "MELIPAYAMAK_USERNAME", "MELIPAYAMAK_PASSWORD", "MELIPAYAMAK_BODY_ID"):
         value = os.environ.get(sms_key) or local_env.get(sms_key) or old_env.get(sms_key) or ""
         value = value.strip()
         if value:

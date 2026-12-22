@@ -105,7 +105,28 @@ final class SmsService
             throw new ApiException(503, 'sms_not_configured', 'MeliPayamak credentials are incomplete.');
         }
 
-        // Prefer the dedicated OTP endpoint (required for service lines), then fall back to SendSMS.
+        // Shared service lines require an approved pattern (BodyID). When configured, it is authoritative.
+        $bodyId = trim((string) Env::get('MELIPAYAMAK_BODY_ID', ''));
+        if ($bodyId !== '') {
+            if (!ctype_digit($bodyId)) {
+                throw new ApiException(503, 'sms_not_configured', 'MELIPAYAMAK_BODY_ID is invalid.');
+            }
+            $res = self::melipayamakRest('BaseServiceNumber', [
+                'username' => $username,
+                'password' => $password,
+                'text' => $code,
+                'to' => $to,
+                'bodyId' => $bodyId,
+            ]);
+            if ($res['ok']) {
+                return;
+            }
+            $detail = 'HTTP ' . $res['status'] . '/RetStatus ' . $res['ret'] . ($res['message'] !== '' ? ' (' . $res['message'] . ')' : '');
+            error_log('[arion] melipayamak pattern send failed (BodyID ' . $bodyId . '): ' . $detail);
+            throw new ApiException(502, 'sms_send_failed', 'Unable to send the verification SMS right now. Please try again shortly.');
+        }
+
+        // Fallback for accounts without a configured pattern: dedicated OTP endpoint, then SendSMS.
         $attempts = [
             ['SendOtp', $auth + ['code' => $code], 'SendOtp'],
             ['SendSMS', $auth + ['text' => $text, 'isFlash' => 'false'], 'SendSMS'],
@@ -129,9 +150,11 @@ final class SmsService
         $decoded = json_decode((string) $body, true);
         $ret = is_array($decoded) ? (int) ($decoded['RetStatus'] ?? 0) : 0;
         $message = is_array($decoded) ? (string) ($decoded['StrRetStatus'] ?? $decoded['Message'] ?? '') : '';
-        // MeliPayamak success is RetStatus == 1. Error payloads can contain a non-empty negative Value (-111),
-        // so Value must never be treated as success by itself.
-        $ok = $status >= 200 && $status < 300 && $ret === 1;
+        $value = is_array($decoded) ? (string) ($decoded['Value'] ?? '') : '';
+        // MeliPayamak success is RetStatus == 1 with a non-negative Value. Error payloads can contain a
+        // non-empty negative Value (-111), so Value must never be treated as success by itself.
+        $valueOk = $value === '' || !str_starts_with(trim($value), '-');
+        $ok = $status >= 200 && $status < 300 && $ret === 1 && $valueOk;
         return ['ok' => $ok, 'status' => $status, 'ret' => $ret, 'message' => mb_substr($message, 0, 120)];
     }
 
