@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/I18nProvider";
-import { ArionLogo } from "@/components/brand/Logo";
+import { ArionLogo, ArionMark } from "@/components/brand/Logo";
 import { PrefsToggles } from "./Prefs";
 
 export function PublicHeader() {
@@ -24,8 +24,11 @@ export function PublicHeader() {
         </Link>
 
         <nav className="ms-4 hidden items-center gap-1 lg:flex" aria-label={tx("Main navigation", "ناوبری اصلی")}>
+          <a href="#about" className="ds-nav-link px-3 py-1.5">{tx("What is ARION?", "ARION چیست؟")}</a>
           <a href="#ecosystem" className="ds-nav-link px-3 py-1.5">{tx("Applications", "اپلیکیشن‌ها")}</a>
+          <a href="#how-it-works" className="ds-nav-link px-3 py-1.5">{tx("How it works", "چطور کار می‌کند؟")}</a>
           <a href="#features" className="ds-nav-link px-3 py-1.5">{tx("Features", "امکانات")}</a>
+          <a href="#faq" className="ds-nav-link px-3 py-1.5">{tx("FAQ", "پرسش‌ها")}</a>
         </nav>
 
         <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
@@ -50,63 +53,35 @@ export function PublicHeader() {
 }
 
 export function PublicFooter() {
-  const { lang } = useI18n();
-  const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
-  const links = [
-    { label: tx("Applications", "اپلیکیشن‌ها"), href: "/#ecosystem" },
-    { label: tx("Features", "امکانات"), href: "/#features" },
-    { label: tx("Sign in", "ورود"), href: "/account/login/" },
-    { label: tx("Create account", "ساخت حساب"), href: "/account/register/" },
-    { label: tx("User portal", "پرونده کاربری"), href: "/portal/" },
-    { label: tx("Support", "پشتیبانی"), href: "/portal/support/" },
-  ];
   return (
     <footer className="border-t border-line/70">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-9 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex flex-col items-center gap-2 text-center sm:items-start sm:text-start">
-          <ArionLogo size={28} subtitle={tx("One account for covered apps", "یک حساب برای اپ‌های تحت پوشش")} />
-          <p className="max-w-xs text-[0.68rem] leading-5 text-faint">
-            {tx(
-              "One account, achievements and support across the applications covered by ARION.",
-              "یک حساب، دستاورد و پشتیبانی برای اپلیکیشن‌های تحت پوشش ARION.",
-            )}
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-4 py-8 text-center sm:px-6">
+        <div className="ds-glass-soft relative inline-flex flex-col items-center gap-1.5 overflow-hidden rounded-[26px] px-5 py-4 sm:px-7">
+          <span className="pointer-events-none absolute inset-x-8 -top-10 h-20 rounded-full bg-accent/20 blur-2xl" aria-hidden="true" />
+          <div className="relative flex items-center gap-2.5" dir="ltr">
+            <ArionMark size={27} className="shrink-0 drop-shadow-[0_0_12px_rgba(139,92,246,0.55)]" />
+            <span className="text-[0.88rem] font-extrabold tracking-wide text-fg">Powered by ARION</span>
+          </div>
+          <span className="relative max-w-[330px] text-[0.7rem] font-medium leading-5 text-muted" dir="ltr">
+            ARION (Amiraligrr Resource &amp; Intelligence Operations Network)
+          </span>
+        </div>
+        <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
+          <p className="text-[0.84rem] leading-6 text-muted" dir="ltr">
+            founded by <strong className="font-extrabold text-fg">Amiraligrr</strong> for everyone , everywhere
           </p>
-        </div>
-        <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.72rem] text-muted sm:justify-end" aria-label={tx("Footer", "پانویس")}>
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="whitespace-nowrap transition hover:text-fg">
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <div className="border-t border-line/60">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-center text-[0.64rem] text-faint sm:flex-row sm:px-6 sm:text-start">
-          <span>© {new Date().getFullYear()} ARION</span>
-          <div className="flex flex-col items-center gap-1 sm:items-end" dir="ltr">
-            <span>Powered by ARION</span>
-            <span className="max-w-[290px] leading-4 sm:max-w-none">
-              ARION (Amiraligrr Resource &amp; Intelligence Operations Network)
-            </span>
-          </div>
-        </div>
-        <div className="border-t border-line/50">
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-3.5 text-center sm:flex-row sm:px-6 sm:text-start" dir="ltr">
-            <p className="text-[0.82rem] font-medium leading-6 text-muted">
-              founded by <strong className="font-extrabold text-fg">Amiraligrr</strong> for everyone , everywhere
-            </p>
-            <a
-              href="https://github.com/amiraligrr"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap text-[0.76rem] font-medium text-muted transition hover:text-fg"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 .3C5.4.3.1 5.7.1 12.3c0 5.3 3.4 9.8 8.2 11.4.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.8-1.6 8.2-6.1 8.2-11.4C23.9 5.7 18.6.3 12 .3Z" />
-              </svg>
-              <span>https://github.com/amiraligrr</span>
-            </a>
-          </div>
+          <a
+            href="https://github.com/amiraligrr"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-[0.78rem] font-medium text-muted transition hover:text-fg"
+            dir="ltr"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .3C5.4.3.1 5.7.1 12.3c0 5.3 3.4 9.8 8.2 11.4.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.8-1.6 8.2-6.1 8.2-11.4C23.9 5.7 18.6.3 12 .3Z" />
+            </svg>
+            <span>https://github.com/amiraligrr</span>
+          </a>
         </div>
       </div>
     </footer>
