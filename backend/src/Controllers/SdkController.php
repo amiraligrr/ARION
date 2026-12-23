@@ -48,6 +48,14 @@ final class SdkController extends Controller
         return Response::data(IngestService::ingestEvents($app, $req->body(), $req->ipHash()));
     }
 
+    /** Server-side or client-side daily app-open log (for apps that keep their own server/admin as well). */
+    public function appOpen(Request $req, array $params): Response
+    {
+        $app = $this->app($req);
+        AppService::requireModule($app, 'analytics');
+        return Response::data(IngestService::ingestAppOpen($app, $req->body(), $req->ipHash()));
+    }
+
     public function identify(Request $req, array $params): Response
     {
         $app = $this->app($req);

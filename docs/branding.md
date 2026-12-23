@@ -6,14 +6,12 @@ Every Android application connected to ARION must include the following exact wo
 
 ```text
 Powered by ARION
-(Amiraligrr Resource & Infrastructure Operations Network)
-
-founded by Amiraligrr , for everyone , everywhere
 ```
 
 - It must always remain reachable in the application's **About / information / Settings** screen.
 - A compact footer on the main screen is optional and controlled per application.
 - ARION branding must be visually elegant and subtle — never force a large branding banner on every screen.
+- No other attribution lines or creator/founder taglines are displayed in connected apps.
 
 ## Visual identity
 
@@ -29,9 +27,9 @@ Package: `com.amiraligrr.arion.branding.ARIONBrandingView` (in `arion-sdk`).
 
 | Variant | Content | Use |
 | --- | --- | --- |
-| `full` (`Variant.FULL`) | Logo mark + “Powered by ARION” + ARION wordmark + “(Amiraligrr Resource & Infrastructure Operations Network)” + “founded by Amiraligrr , for everyone , everywhere” | About / information / Settings screen (required, always reachable) |
-| `compact` (`Variant.COMPACT`) | Small logo + “Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network)” + founding line | Optional footer on main screen |
-| `logo` (`Variant.LOGO`) | Logo mark only | Compact placements; pair with full attribution in About |
+| `full` (`Variant.FULL`) | Logo mark + “Powered by ARION” + ARION wordmark | About / information / Settings screen (required, always reachable) |
+| `compact` (`Variant.COMPACT`) | Small logo + “Powered by ARION” | Optional footer on main screen |
+| `logo` (`Variant.LOGO`) | Logo mark only | Compact placements; pair with attribution in About |
 
 | Theme | Behavior |
 | --- | --- |
@@ -70,13 +68,11 @@ Public properties/methods: `variant`, `brandingTheme`, `applyRemoteConfig()` (al
 
 ```kotlin
 ArionBranding.POWERED_BY      // "Powered by ARION"
-ArionBranding.NETWORK_NAME    // "(Amiraligrr Resource & Infrastructure Operations Network)"
-ArionBranding.FOUNDING_LINE   // "founded by Amiraligrr , for everyone , everywhere"
-ArionBranding.COMPACT_LINE    // "Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network)"
-ArionBranding.FULL_ATTRIBUTION
+ArionBranding.COMPACT_LINE    // "Powered by ARION"
+ArionBranding.FULL_ATTRIBUTION // "Powered by ARION"
 ```
 
-The same strings are defined in `res/values/strings.xml` (`arion_powered_by`, `arion_network_name`, `arion_founding_line`).
+The same string is defined in `res/values/strings.xml` (`arion_powered_by`).
 
 ## Remote Config `branding` key
 
@@ -89,22 +85,23 @@ The same strings are defined in `res/values/strings.xml` (`arion_powered_by`, `a
 }
 ```
 
-- `variant`: `full | compact | logo | none`. `none` hides ARION-branded components but does not remove the owner's obligation to show the full attribution in About.
-- `show_on_about`: expected to remain `true`; the full attribution must stay reachable.
+- `variant`: `full | compact | logo | none`. `none` hides ARION-branded components but does not remove the owner's obligation to show the attribution in About.
+- `show_on_about`: expected to remain `true`; the attribution must stay reachable.
 - `show_compact_footer`: if true the host app may include the compact footer on its main screen.
 - `theme`: `auto | dark | light`.
 
 Defaults for new applications come from **Settings → Branding**. The Android SDK caching rules in [`remote-config.md`](remote-config.md) apply.
 
-## Dashboard & repository branding
+## Repository & dashboard branding
 
-- Dashboard sidebar shows the ARION logo/wordmark and a creator card with the exact attribution; the login screen includes the official banner; footer contains the exact attribution line.
-- Project metadata/tagline: **Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network)** and **founded by Amiraligrr , for everyone , everywhere**.
+- Dashboard sidebar shows the ARION logo/wordmark and a creator card with `Powered by ARION`; the login screen includes the official banner; footer contains `Powered by ARION`.
+- Project tagline: **Powered by ARION**.
 - GitHub: https://github.com/amiraligrr
 
 ## Checklist for host applications
 
-- [ ] Full `ARIONBrandingView` on About / Settings screen with exact wording (both lines).
+- [ ] `Powered by ARION` visible on the app loading intro.
+- [ ] Full `ARIONBrandingView` on About / Settings screen with exact wording.
 - [ ] Theme variant suits the screen (auto is recommended).
 - [ ] Optional compact footer only if `branding.show_compact_footer` is true.
 - [ ] Attribution text not translated, abbreviated, capitalized differently, or split with altered punctuation/spacing.

@@ -215,11 +215,11 @@ export default function PortalSecurityPage() {
                       {s.device.toLowerCase().includes("android") || s.device.toLowerCase().includes("ios") ? <MonitorSmartphone size={16} /> : <Laptop size={16} />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-fg">
-                        {s.device}
-                        {s.is_current ? <span className="badge badge-ok py-0! text-[0.6rem]">{tx("Current", "فعلی")}</span> : null}
+                      <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-fg">
+                        <span className="truncate whitespace-nowrap">{s.device}</span>
+                        {s.is_current ? <span className="badge badge-ok shrink-0 py-0! text-[0.6rem]">{tx("Current", "فعلی")}</span> : null}
                       </div>
-                      <div className="mt-0.5 text-[0.64rem] text-faint">
+                      <div className="mt-0.5 truncate whitespace-nowrap text-[0.64rem] text-faint">
                         {tx("Last seen", "آخرین فعالیت")}: {formatDateTime(s.last_seen_at, lang)}
                       </div>
                     </div>
@@ -227,7 +227,7 @@ export default function PortalSecurityPage() {
                       type="button"
                       disabled={revoking === s.id}
                       onClick={() => void revokeSession(s.id, s.is_current)}
-                      className="btn btn-ghost btn-sm gap-1 text-bad!"
+                      className="btn btn-ghost btn-sm shrink-0 gap-1 text-bad!"
                     >
                       <LogOut size={13} /> {tx("Revoke", "خارج کردن")}
                     </button>

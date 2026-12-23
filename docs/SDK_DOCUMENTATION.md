@@ -282,6 +282,15 @@ val appId = ARION.appId()
 | `not_initialized` | `ARION.initialize` not called |
 | `invalid_response` | Malformed ARION response |
 
+## 3.5 Apps with their own backend / sub-admin panel
+
+If the app already has its own server, admin panel or sub-admin, keep those logs — and **also record the ARION-required logs**:
+
+- Daily app opens: the standard `app_open` event. The SDK sends it automatically from `ARIONConfig.autoTrackAppOpen` (default `true`) and `autoTrackSessions` (sessions / play time). Do not disable these.
+- Own-server/web launches without the SDK: `POST /api/v1/sdk/app-open` with `X-ARION-Key` and JSON `{ "installation_id": "stable-id", "event_id": "optional-idempotency-key", "occurred_at": "2026-01-01T12:00:00Z", "platform": "android", "app_version": "2.0.0", "properties": { "source": "own-server" } }`. Batches use `POST /api/v1/sdk/events` with `events: [{ id, name, timestamp, properties }]`.
+- App action history: `ARION.record(schema, data)` / `POST /api/v1/sdk/records`.
+- **Login with ARION** must also be supported: OAuth 2.0 Authorization Code + PKCE S256 (`/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/jwks`), verify the RS256 `id_token`, and link the installation (`POST /api/v1/sdk/identity/link` with the access token) so events and records attribute to the ARION account. Never collect ARION passwords and never embed a client secret in a public app.
+
 ## 4. Branding (`ARIONBrandingView`)
 
 ```xml
@@ -296,9 +305,6 @@ Variants: `FULL`, `COMPACT`, `LOGO`; themes: `AUTO`, `DARK`, `LIGHT`. Exact mand
 
 ```text
 Powered by ARION
-(Amiraligrr Resource & Infrastructure Operations Network)
-
-founded by Amiraligrr , for everyone , everywhere
 ```
 
 ## 5. Reliability & privacy

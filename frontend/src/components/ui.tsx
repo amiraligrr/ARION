@@ -384,9 +384,9 @@ export function PageHeader({
       <div className="min-w-0">
         {eyebrow ? <div className="mb-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-accent">{eyebrow}</div> : null}
         <h1 className="page-title text-fg">{title}</h1>
-        {subtitle ? <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">{subtitle}</p> : null}
+        {subtitle ? <p className="page-subtitle mt-1.5 max-w-2xl text-sm leading-6 text-muted" title={subtitle}>{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="page-header-actions flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
@@ -412,7 +412,7 @@ export function Panel({
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-5">
           <div className="min-w-0">
             {title ? <h2 className="section-title text-fg">{title}</h2> : null}
-            {description ? <p className="mt-1 text-xs leading-5 text-muted">{description}</p> : null}
+            {description ? <p className="panel-desc mt-1 text-xs leading-5 text-muted">{description}</p> : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
@@ -448,14 +448,14 @@ export function StatCard({
   return (
     <div className="panel stat-card group relative overflow-hidden p-4 transition duration-300 hover:border-linestrong sm:p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium leading-5 text-muted">{label}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium leading-5 text-muted" title={label}>{label}</p>
           {loading ? (
             <div className="skeleton mt-2.5 h-8 w-24" />
           ) : (
-            <div className="tnum mt-2 text-[1.7rem] font-bold leading-none tracking-tight text-fg">{value}</div>
+            <div className="tnum mt-2 truncate text-[1.7rem] font-bold leading-none tracking-tight text-fg">{value}</div>
           )}
-          {hint ? <div className="mt-2.5 text-[0.7rem] leading-5 text-faint">{hint}</div> : null}
+          {hint ? <div className="mt-2.5 truncate text-[0.7rem] leading-5 text-faint">{hint}</div> : null}
         </div>
         {Icon ? (
           <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br", iconStyles[tone])}>
@@ -489,7 +489,7 @@ export function Tabs<K extends string>({
             type="button"
             onClick={() => onChange(tab.key)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition",
               isActive ? "bg-accent text-white shadow-[0_8px_20px_-10px_rgba(139,92,246,0.9)]" : "text-muted hover:bg-white/5 hover:text-fg",
             )}
           >

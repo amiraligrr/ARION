@@ -19,6 +19,7 @@ final class IdentityService
     public const USER_COOKIE = 'arion_user_session';
     public const RESERVED_USERNAMES = ['admin', 'administrator', 'owner', 'amiraligrr', 'arion', 'support', 'root', 'system', 'official', 'help', 'api', 'security', 'moderator', 'staff'];
     public const GENDERS = ['male', 'female'];
+    public const ROLES = ['user', 'admin'];
     public const VERIFICATION_TOKEN_TTL_MINUTES = 20;
 
     // ───────────────────────────── Phone & helpers ─────────────────────────────
@@ -110,6 +111,8 @@ final class IdentityService
             'gender' => $user['gender'],
             'phone_verified' => $user['phone_verified_at'] !== null,
             'points_balance' => (int) $user['points_balance'],
+            'role' => $user['role'] ?? 'user',
+            'is_admin' => ($user['role'] ?? 'user') === 'admin',
             'created_at' => $user['created_at'],
         ];
         if ($self || $admin) {
@@ -726,6 +729,7 @@ final class IdentityService
         $stats = [
             'total_accounts' => (int) Database::value('SELECT COUNT(*) FROM arion_users'),
             'active_accounts' => (int) Database::value("SELECT COUNT(*) FROM arion_users WHERE status = 'active'"),
+            'admin_accounts' => (int) Database::value("SELECT COUNT(*) FROM arion_users WHERE role = 'admin'"),
             'new_today' => (int) Database::value('SELECT COUNT(*) FROM arion_users WHERE created_at >= UTC_DATE()'),
             'new_7d' => (int) Database::value('SELECT COUNT(*) FROM arion_users WHERE created_at >= (UTC_TIMESTAMP() - INTERVAL 7 DAY)'),
             'active_today' => (int) Database::value('SELECT COUNT(DISTINCT i.arion_user_id) FROM events e JOIN installations i ON i.id = e.installation_id WHERE i.arion_user_id IS NOT NULL AND e.occurred_at >= UTC_DATE()'),
@@ -792,6 +796,13 @@ final class IdentityService
             $where[] = 'u.status = ?';
             $params[] = $filters['status'];
         }
+        if (!empty($filters['role'])) {
+            if (!in_array($filters['role'], self::ROLES, true)) {
+                throw ApiException::validation(['role' => ['Role must be user or admin.']]);
+            }
+            $where[] = 'u.role = ?';
+            $params[] = $filters['role'];
+        }
         $page = max(1, (int) ($filters['page'] ?? 1));
         $perPage = max(1, min(100, (int) ($filters['per_page'] ?? 25)));
         $whereSql = implode(' AND ', $where);
@@ -827,7 +838,9 @@ final class IdentityService
             'points_lifetime' => (int) (Database::value('SELECT COALESCE(SUM(points), 0) FROM points_ledger WHERE user_id = ?', [$id]) ?? 0),
             'support_tickets' => (int) Database::value('SELECT COUNT(*) FROM support_tickets WHERE user_id = ?', [$id]),
             'event_count' => (int) Database::value('SELECT COUNT(*) FROM events e JOIN installations i ON i.id = e.installation_id WHERE i.arion_user_id = ?', [$id]),
+            'records' => (int) Database::value('SELECT COUNT(*) FROM dynamic_records r JOIN installations i ON i.id = r.installation_id WHERE i.arion_user_id = ?', [$id]),
         ];
+        $data['recent_records'] = RecordService::userRecords($user, ['page' => 1, 'per_page' => 10])['items'];
         $sessions = Database::fetchAll('SELECT id, user_agent, ip_hash, created_at, last_seen_at, expires_at FROM arion_user_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP() ORDER BY last_seen_at DESC LIMIT 50', [$id]);
         $data['sessions'] = array_map(fn (array $s) => [
             'id' => (int) $s['id'],
@@ -888,6 +901,16 @@ final class IdentityService
             OAuthService::revokeAllForUser((int) $user['id']);
         }
         AuditService::owner($ownerId, $status === 'active' ? 'user.activated' : 'user.suspended', 'arion_user', $user['public_id'], ['username' => $user['username']], $ipHash);
+        return self::serialize(self::requireById((int) $user['id']), false, true);
+    }
+
+    public static function setRole(array $user, string $role, int $ownerId, string $ipHash): array
+    {
+        if (!in_array($role, self::ROLES, true)) {
+            throw ApiException::validation(['role' => ['Role must be user or admin.']]);
+        }
+        Database::execute('UPDATE arion_users SET role = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?', [$role, $user['id']]);
+        AuditService::owner($ownerId, 'user.role_changed', 'arion_user', $user['public_id'], ['username' => $user['username'], 'role' => $role], $ipHash);
         return self::serialize(self::requireById((int) $user['id']), false, true);
     }
 }

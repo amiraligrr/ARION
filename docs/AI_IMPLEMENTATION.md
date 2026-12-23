@@ -108,6 +108,7 @@ ARION.flush() // optional: request immediate upload; uploads also happen automat
 - Event names must be `lower_snake_case` (2–64 chars, start with a letter). Standard events: `app_open`, `app_close`, `session_start`, `session_end`, `screen_view`, `button_click`, `ad_view`, `ad_click`, `purchase`, `feature_used`. Custom names are allowed.
 - Properties must be a map of primitives/collections; serialized size ≤ 8 KB. Oversized properties are dropped — the event is still sent.
 - Offline: events are queued in SQLite, retried with exponential backoff (2s → 15min cap), trimmed to 500 by default, and delivered in batches of ≤ 50. Failures never crash the app.
+- **Apps with their own backend / sub-admin panel:** keep your own server logs, but also mirror the ARION-required logs. Daily app opens must be recorded in ARION as `app_open` events; the Android SDK does this automatically (`autoTrackAppOpen = true`, `autoTrackSessions = true` — do not disable them). Web/own-server apps must call `POST /api/v1/sdk/app-open` with `X-ARION-Key` (or `POST /api/v1/sdk/events`) for every open so ARION Analytics counts daily app opens and active users. These apps must also support **Login with ARION** (OAuth 2.0 Authorization Code + PKCE S256, verify `id_token` against JWKS, link the installation with `/sdk/identity/link`) in addition to their own auth. Records (`/sdk/records`) are required for app action history.
 
 ### 4.2 `records` — dynamic records
 
@@ -190,9 +191,6 @@ Every connected app must include the exact text:
 
 ```text
 Powered by ARION
-(Amiraligrr Resource & Infrastructure Operations Network)
-
-founded by Amiraligrr , for everyone , everywhere
 ```
 
 Use the provided `ARIONBrandingView`. Add the full variant to the About / information screen (always reachable). Optionally add the compact variant as a main-screen footer only when `branding.show_compact_footer` is true.

@@ -5,18 +5,20 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
+  ChevronRight,
+  Clock3,
   Coins,
   LayoutDashboard,
+  LayoutGrid,
   LifeBuoy,
   LogOut,
   Medal,
-  Settings2,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Trophy,
   UserRound,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -46,21 +48,26 @@ interface PortalNavItem {
   href: string;
   labelEn: string;
   labelFa: string;
+  shortEn?: string;
   shortFa: string;
   icon: LucideIcon;
+  primary?: boolean;
 }
 
 const PORTAL_NAV: PortalNavItem[] = [
-  { href: "/portal/", labelEn: "Overview", labelFa: "نمای کلی", shortFa: "کلی", icon: LayoutDashboard },
-  { href: "/portal/apps/", labelEn: "Connected apps", labelFa: "اپ‌های متصل", shortFa: "اپ‌ها", icon: Smartphone },
-  { href: "/portal/activity/", labelEn: "Activity", labelFa: "فعالیت", shortFa: "فعالیت", icon: Activity },
-  { href: "/portal/achievements/", labelEn: "Achievements", labelFa: "دستاوردها", shortFa: "دستاورد", icon: Trophy },
-  { href: "/portal/points/", labelEn: "Points", labelFa: "امتیازها", shortFa: "امتیاز", icon: Coins },
-  { href: "/portal/leaderboard/", labelEn: "Leaderboard", labelFa: "جدول امتیازات", shortFa: "رتبه‌ها", icon: Medal },
-  { href: "/portal/support/", labelEn: "Support", labelFa: "پشتیبانی", shortFa: "پشتیبانی", icon: LifeBuoy },
-  { href: "/portal/settings/", labelEn: "Profile & privacy", labelFa: "پروفایل و حریم خصوصی", shortFa: "پروفایل", icon: UserRound },
-  { href: "/portal/security/", labelEn: "Security", labelFa: "امنیت", shortFa: "امنیت", icon: ShieldCheck },
+  { href: "/portal/", labelEn: "Overview", labelFa: "نمای کلی", shortEn: "Overview", shortFa: "کلی", icon: LayoutDashboard, primary: true },
+  { href: "/portal/apps/", labelEn: "Connected apps", labelFa: "اپ‌های متصل", shortEn: "Apps", shortFa: "اپ‌ها", icon: Smartphone, primary: true },
+  { href: "/portal/activity/", labelEn: "Play time", labelFa: "زمان استفاده", shortEn: "Play time", shortFa: "زمان", icon: Clock3, primary: true },
+  { href: "/portal/achievements/", labelEn: "Achievements", labelFa: "دستاوردها", shortEn: "Awards", shortFa: "دستاورد", icon: Trophy, primary: true },
+  { href: "/portal/points/", labelEn: "Points", labelFa: "امتیازها", shortEn: "Points", shortFa: "امتیاز", icon: Coins },
+  { href: "/portal/leaderboard/", labelEn: "Leaderboard", labelFa: "جدول امتیازات", shortEn: "Leaderboard", shortFa: "رتبه‌ها", icon: Medal },
+  { href: "/portal/support/", labelEn: "Support", labelFa: "پشتیبانی", shortEn: "Support", shortFa: "پشتیبانی", icon: LifeBuoy },
+  { href: "/portal/settings/", labelEn: "Profile & privacy", labelFa: "پروفایل و حریم خصوصی", shortEn: "Profile", shortFa: "پروفایل", icon: UserRound },
+  { href: "/portal/security/", labelEn: "Security", labelFa: "امنیت", shortEn: "Security", shortFa: "امنیت", icon: ShieldCheck },
 ];
+
+const PRIMARY_NAV = PORTAL_NAV.filter((item) => item.primary);
+const MORE_NAV = PORTAL_NAV.filter((item) => !item.primary);
 
 function isPortalActive(pathname: string, href: string): boolean {
   const p = pathname.replace(/\/+$/, "") || "/";
@@ -76,6 +83,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [user, setUserState] = useState<ArionUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(false);
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
 
   const redirectToLogin = useCallback(() => {
@@ -112,6 +120,24 @@ export function PortalShell({ children }: { children: ReactNode }) {
     window.addEventListener("arion:user-unauthorized", onUnauthorized);
     return () => window.removeEventListener("arion:user-unauthorized", onUnauthorized);
   }, [redirectToLogin]);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [moreOpen]);
 
   const logout = useCallback(async () => {
     try {
@@ -152,11 +178,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const initials = (user.display_name || user.username || "A").trim().charAt(0).toUpperCase();
+  const isAdmin = Boolean(user.is_admin || user.role === "admin");
+  const moreActive = MORE_NAV.some((item) => isPortalActive(pathname, item.href));
 
   return (
     <PortalContext.Provider value={value}>
-      <div className="user-skin min-h-screen">
+      <div className="user-skin portal-root min-h-screen">
         <div className="app-bg" />
         <div className="grid-overlay" />
 
@@ -193,7 +220,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               <span className="glass-highlight-text ds-mono text-2xl font-bold">{user.points_balance}</span>
               <span className="text-[0.66rem] text-faint">{tx("points", "امتیاز")}</span>
             </div>
-            <Link href="/portal/points/" className="mt-2 inline-flex items-center gap-1 text-[0.68rem] font-medium text-accent hover:underline">
+            <Link href="/portal/points/" className="mt-2 inline-flex items-center gap-1 whitespace-nowrap text-[0.68rem] font-medium text-accent hover:underline">
               {tx("View points & history", "مشاهده امتیازها و تاریخچه")}
             </Link>
           </div>
@@ -207,56 +234,152 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <span className="block truncate text-xs font-semibold text-fg">{user.display_name || user.username}</span>
                 <span className="block truncate text-[0.65rem] text-muted">@{user.username}</span>
               </span>
+              {isAdmin ? <ShieldCheck size={15} className="shrink-0 text-warn" aria-label={tx("ARION Admin", "مدیر ARION")} /> : null}
               <button type="button" onClick={() => void logout()} className="btn btn-ghost btn-icon h-8! w-8!" title={tx("Sign out", "خروج")}>
                 <LogOut size={15} />
               </button>
             </div>
+            {isAdmin ? (
+              <Link href="/owner/" className="portal-admin-link mt-2">
+                <ShieldCheck size={13} />
+                <span className="truncate">{tx("Owner console", "کنسول مالک")}</span>
+              </Link>
+            ) : null}
           </div>
         </aside>
 
         <div className="flex min-h-screen flex-col transition-[padding] duration-300 lg:ps-[264px]">
-          <header className="sticky top-0 z-30 border-b border-line bg-bg/70 backdrop-blur-2xl">
-            <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-              <Link href="/" className="min-w-0 lg:hidden">
-                <ArionLogo size={32} showWordmark subtitle={tx("User Portal", "پرونده کاربری")} />
+          <header className="portal-topbar sticky top-0 z-30 border-b border-line bg-bg/70 backdrop-blur-2xl">
+            <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+              <Link href="/" className="min-w-0 shrink lg:hidden" aria-label="ARION home">
+                <ArionLogo
+                  size={30}
+                  className="gap-2"
+                  subtitle={tx("User Portal", "پرونده کاربری")}
+                  subtitleClassName="hidden sm:block"
+                />
               </Link>
               <div className="hidden min-w-0 flex-1 items-center gap-2.5 text-sm text-muted lg:flex">
-                <span className="ds-chip">
+                <span className="ds-chip whitespace-nowrap">
                   <span className="status-dot status-dot-ok" />
                   {tx("Signed in with ARION", "واردشده با ARION")}
                 </span>
+                {isAdmin ? (
+                  <span className="ds-chip whitespace-nowrap border-warn/30 text-warn">
+                    <ShieldCheck size={12} />
+                    {tx("ARION Admin", "مدیر ARION")}
+                  </span>
+                ) : null}
                 <span className="truncate text-xs text-faint">@{user.username}</span>
               </div>
-              <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
+              <div className="portal-topbar-actions ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <PrefsToggles compact />
-                <Link href="/portal/settings/" className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-linestrong bg-accent/15 text-xs font-bold text-fg lg:hidden" aria-label={tx("Profile", "پروفایل")}>
+                <Link
+                  href="/portal/settings/"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-linestrong bg-accent/15 text-xs font-bold text-fg lg:hidden"
+                  aria-label={tx("Profile & privacy", "پروفایل و حریم خصوصی")}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
                 </Link>
-                <button type="button" onClick={() => void logout()} className="btn btn-ghost btn-icon h-9! w-9! lg:hidden" aria-label={tx("Sign out", "خروج")}>
-                  <LogOut size={17} />
-                </button>
               </div>
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-32 pt-6 sm:px-6 sm:pb-36 lg:px-8 lg:pb-10">{children}</main>
+          <main className="portal-main mx-auto w-full max-w-[1280px] flex-1 px-3.5 pb-32 pt-5 sm:px-6 sm:pb-36 sm:pt-6 lg:px-8 lg:pb-10">{children}</main>
         </div>
 
-        {/* Mobile floating dock navigation */}
-        <nav className="portal-bottom-nav fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom),0.55rem)] pt-1 lg:hidden">
-          <div className="portal-dock ds-scroll-x mx-auto flex max-w-[560px] items-stretch gap-1 rounded-[22px] p-1.5">
-            {PORTAL_NAV.map((item) => {
+        {/* Mobile liquid-glass floating dock: primary items + More sheet */}
+        <nav className="portal-bottom-nav fixed inset-x-0 bottom-0 z-50 px-2.5 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-1 lg:hidden" aria-label={tx("Portal navigation", "ناوبری پرونده")}>
+          <div className="portal-dock mx-auto grid max-w-[540px] grid-cols-5 items-stretch gap-0.5 rounded-[26px] p-1.5">
+            {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
               const active = isPortalActive(pathname, item.href);
               return (
                 <Link key={item.href} href={item.href} data-active={active ? "true" : "false"}>
                   <Icon size={18} />
-                  <span className="truncate">{tx(item.labelEn, item.shortFa)}</span>
+                  <span className="portal-dock-label">{tx(item.shortEn ?? item.labelEn, item.shortFa)}</span>
                 </Link>
               );
             })}
+            <button
+              type="button"
+              className="portal-dock-more"
+              data-active={moreActive || moreOpen ? "true" : "false"}
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+            >
+              <LayoutGrid size={18} />
+              <span className="portal-dock-label">{tx("More", "بیشتر")}</span>
+            </button>
           </div>
         </nav>
+
+        {moreOpen ? (
+          <div
+            className="portal-more-backdrop lg:hidden"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setMoreOpen(false);
+            }}
+          >
+            <div className="portal-more-sheet" role="dialog" aria-modal="true" aria-label={tx("More", "بیشتر")}>
+              <div className="portal-more-handle" aria-hidden="true" />
+              <div className="flex items-start justify-between gap-3 px-1 pb-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-linestrong bg-accent/15 text-sm font-bold text-fg">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-bold text-fg">{user.display_name || user.username}</span>
+                      {isAdmin ? (
+                        <span className="ds-chip shrink-0 border-warn/30 px-1.5! py-0.5! text-[0.58rem] text-warn">
+                          <ShieldCheck size={10} /> {tx("Admin", "مدیر")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="mt-0.5 block truncate text-[0.66rem] text-muted">@{user.username}</span>
+                  </div>
+                </div>
+                <button type="button" className="btn btn-ghost btn-icon h-9! w-9! shrink-0" onClick={() => setMoreOpen(false)} aria-label={tx("Close", "بستن")}>
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="portal-more-list">
+                {MORE_NAV.map((item) => {
+                  const Icon = item.icon;
+                  const active = isPortalActive(pathname, item.href);
+                  return (
+                    <Link key={item.href} href={item.href} className={cn("portal-more-item", active && "is-active")} onClick={() => setMoreOpen(false)}>
+                      <span className="portal-more-icon">
+                        <Icon size={17} />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{tx(item.labelEn, item.labelFa)}</span>
+                      <ChevronRight size={15} className="shrink-0 text-faint rtl:rotate-180" />
+                    </Link>
+                  );
+                })}
+                {isAdmin ? (
+                  <Link href="/owner/" className="portal-more-item is-admin" onClick={() => setMoreOpen(false)}>
+                    <span className="portal-more-icon">
+                      <ShieldCheck size={17} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{tx("Owner console", "کنسول مالک")}</span>
+                    <ChevronRight size={15} className="shrink-0 text-faint rtl:rotate-180" />
+                  </Link>
+                ) : null}
+              </div>
+
+              <button type="button" className="portal-more-signout" onClick={() => void logout()}>
+                <LogOut size={16} />
+                <span>{tx("Sign out", "خروج از حساب")}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </PortalContext.Provider>
   );

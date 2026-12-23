@@ -2,7 +2,7 @@
   "name": "arion-dashboard",
   "version": "1.0.0",
   "private": true,
-  "description": "ARION — Amiraligrr Resource & Infrastructure Operations Network dashboard",
+  "description": "ARION — Powered by ARION dashboard",
   "scripts": {
     "dev": "next dev -p 4300",
     "build": "next build",

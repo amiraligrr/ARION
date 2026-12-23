@@ -43,19 +43,19 @@ export default function PortalLeaderboardPage() {
       />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-1 rounded-xl border border-line bg-panel2/70 p-1">
+        <div className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-panel2/70 p-1">
           {(["global", "weekly", "monthly"] as Period[]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => setPeriod(p)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${period === p ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+              className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${period === p ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
             >
               {p === "global" ? tx("Global", "کلی") : p === "weekly" ? tx("Weekly", "هفتگی") : tx("Monthly", "ماهانه")}
             </button>
           ))}
         </div>
-        <select className="select max-w-xs" value={appId} onChange={(e) => setAppId(e.target.value)}>
+        <select className="select w-full sm:max-w-xs" value={appId} onChange={(e) => setAppId(e.target.value)}>
           <option value="">{tx("All applications", "همه اپلیکیشن‌ها")}</option>
           {apps.data?.items.map((a) => (
             <option key={a.app_id} value={a.app_id}>
@@ -67,9 +67,9 @@ export default function PortalLeaderboardPage() {
 
       {!optedIn ? (
         <div className="ds-glass mb-4 flex flex-col items-start justify-between gap-3 border-warn/25 p-4 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-2">
+          <div className="flex min-w-0 items-start gap-2">
             <EyeOff size={17} className="mt-0.5 shrink-0 text-warn" />
-            <p className="text-xs leading-6 text-muted">
+            <p className="min-w-0 text-xs leading-6 text-muted">
               {tx("You are currently hidden from the leaderboard. You can still browse, and you can join or leave anytime from privacy settings.", "شما در حال حاضر در جدول امتیازات نمایش داده نمی‌شوید. همچنان می‌توانید مشاهده کنید و هر زمان از تنظیمات حریم خصوصی عضو یا خارج شوید.")}
             </p>
           </div>
@@ -100,7 +100,7 @@ export default function PortalLeaderboardPage() {
           ) : (
             <>
               {podium.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
                   {[1, 0, 2].map((index) => {
                     const entry = podium[index];
                     if (!entry) return <div key={index} className="hidden sm:block" />;
@@ -113,20 +113,20 @@ export default function PortalLeaderboardPage() {
                           ? "border-slate-300/30 bg-slate-400/10 text-slate-200"
                           : "border-orange-400/30 bg-orange-500/10 text-orange-300";
                     return (
-                      <div key={entry.user_id} className={`ds-glass relative overflow-hidden p-5 text-center ${me ? "ds-ring-accent" : ""} ${index === 0 ? "sm:-translate-y-2" : ""}`}>
-                        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl border border-line bg-input">
-                          {rank === 1 ? <Crown size={18} className="text-amber-300" /> : <Medal size={18} className={rank === 2 ? "text-slate-300" : "text-orange-300"} />}
+                      <div key={entry.user_id} className={`ds-glass relative min-w-0 overflow-hidden p-3 text-center sm:p-5 ${me ? "ds-ring-accent" : ""} ${index === 0 ? "sm:-translate-y-2" : ""}`}>
+                        <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-input sm:h-10 sm:w-10 sm:rounded-2xl">
+                          {rank === 1 ? <Crown size={16} className="text-amber-300 sm:h-[18px] sm:w-[18px]" /> : <Medal size={16} className={rank === 2 ? "text-slate-300 sm:h-[18px] sm:w-[18px]" : "text-orange-300 sm:h-[18px] sm:w-[18px]"} />}
                         </div>
-                        <div className="relative mx-auto mt-3 h-16 w-16 overflow-hidden rounded-2xl border border-linestrong bg-accent/15">
+                        <div className="relative mx-auto mt-2.5 h-12 w-12 overflow-hidden rounded-2xl border border-linestrong bg-accent/15 sm:mt-3 sm:h-16 sm:w-16">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" />
                         </div>
-                        <div className="mt-2 truncate text-sm font-semibold text-fg">{entry.display_name}</div>
-                        <div className="truncate text-[0.68rem] text-muted">@{entry.username ?? "private"}</div>
-                        <div className={`mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${tone}`}>
-                          <Trophy size={13} /> {formatNumber(entry.points, lang)} {tx("pts", "امتیاز")}
+                        <div className="mt-2 truncate text-xs font-semibold text-fg sm:text-sm">{entry.display_name}</div>
+                        <div className="truncate text-[0.62rem] text-muted sm:text-[0.68rem]">@{entry.username ?? "private"}</div>
+                        <div className={`mx-auto mt-2.5 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.62rem] font-bold sm:mt-3 sm:gap-1.5 sm:px-3 sm:py-1 sm:text-xs ${tone}`}>
+                          <Trophy size={11} className="shrink-0 sm:h-[13px] sm:w-[13px]" /> <span className="truncate">{formatNumber(entry.points, lang)} {tx("pts", "امتیاز")}</span>
                         </div>
-                        <div className="mt-2 text-[0.65rem] text-faint">#{rank}</div>
+                        <div className="mt-1.5 text-[0.62rem] text-faint">#{rank}</div>
                       </div>
                     );
                   })}
@@ -135,10 +135,10 @@ export default function PortalLeaderboardPage() {
 
               <div className="ds-glass overflow-hidden">
                 <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-fg">
-                    <Medal size={16} className="text-accent" /> {tx("Rankings", "رتبه‌بندی")}
+                  <div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-sm font-semibold text-fg">
+                    <Medal size={16} className="shrink-0 text-accent" /> <span className="truncate">{tx("Rankings", "رتبه‌بندی")}</span>
                   </div>
-                  <span className="text-[0.66rem] text-faint">
+                  <span className="shrink-0 whitespace-nowrap text-[0.66rem] text-faint">
                     {period === "global" ? tx("All-time points", "امتیاز کل دوران") : period === "weekly" ? tx("Last 7 days", "۷ روز گذشته") : tx("Last 30 days", "۳۰ روز گذشته")}
                   </span>
                 </div>

@@ -402,6 +402,16 @@ object ARIONIdentity {
                 userId = fresh.userId ?: stored?.userId,
                 phoneNumber = fresh.phoneNumber ?: stored?.phoneNumber,
                 phoneVerified = fresh.phoneVerified || (stored?.phoneVerified == true),
+                role = if (fresh.claims.containsKey("role") || fresh.claims.containsKey("is_admin")) {
+                    fresh.role
+                } else {
+                    stored?.role ?: fresh.role
+                },
+                isAdmin = if (fresh.claims.containsKey("role") || fresh.claims.containsKey("is_admin")) {
+                    fresh.isAdmin
+                } else {
+                    stored?.isAdmin ?: fresh.isAdmin
+                },
             )
             if (merged.subject.isBlank()) return@runAsync Result.failure(ArionException("ARION returned an invalid profile response.", "invalid_response"))
             runtime.oauthStore?.oauthUserJson = merged.toJson().toString()
@@ -806,6 +816,8 @@ object ARIONIdentity {
         val claims = if (claimsObj != null) {
             (ArionConfigResolver.jsonToKotlin(claimsObj) as? Map<String, Any?>) ?: emptyMap()
         } else emptyMap()
+        val roleRaw = json.optString("role", "").trim().lowercase()
+        val role = roleRaw.ifBlank { if (json.optBoolean("is_admin", false)) "admin" else "user" }
         return ArionUser(
             subject = json.optString("subject", ""),
             userId = json.optString("user_id", "").ifBlank { null },
@@ -817,6 +829,8 @@ object ARIONIdentity {
             city = json.optString("city", "").ifBlank { null },
             phoneNumber = json.optString("phone_number", "").ifBlank { null },
             phoneVerified = json.optBoolean("phone_verified", false),
+            role = role,
+            isAdmin = if (json.has("is_admin")) json.optBoolean("is_admin", false) else role == "admin",
             claims = claims,
         )
     }

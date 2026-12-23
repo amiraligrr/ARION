@@ -42,7 +42,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(title("ARION Sample App"))
-        root.addView(body("Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network)").apply {
+        root.addView(body("Powered by ARION").apply {
             setTextColor(Color.parseColor("#C4B5FD"))
             setPadding(0, dp(4), 0, dp(14))
         })

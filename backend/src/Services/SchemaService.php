@@ -526,9 +526,6 @@ final class SchemaService
             '',
             '---',
             'Powered by ARION',
-            '(Amiraligrr Resource & Infrastructure Operations Network)',
-            '',
-            'founded by Amiraligrr , for everyone , everywhere',
         ]);
         return [
             'schema' => $schema['name'],

@@ -354,19 +354,19 @@ function SupportContent() {
                     <Ticket size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-fg">{tk.subject}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{tk.subject}</span>
                       <StatusBadge status={tk.status} />
-                      <span className="badge badge-muted">{priorityLabel(tk.priority)}</span>
+                      <span className="badge badge-muted shrink-0">{priorityLabel(tk.priority)}</span>
                     </span>
-                    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.66rem] text-faint">
-                      <span className="font-mono">{tk.ticket_no}</span>
-                      {tk.application ? <span>{tk.application.name}</span> : null}
-                      <span className="inline-flex items-center gap-1"><Clock3 size={11} /> {formatDateTime(tk.updated_at ?? tk.created_at, lang)}</span>
-                      <span>{tk.messages_count} {tx("messages", "پیام")}</span>
+                    <span className="portal-chip-row mt-1 text-[0.66rem] text-faint">
+                      <span className="shrink-0 font-mono">{tk.ticket_no}</span>
+                      {tk.application ? <span className="max-w-[130px] shrink-0 truncate">{tk.application.name}</span> : null}
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap"><Clock3 size={11} /> {formatDateTime(tk.updated_at ?? tk.created_at, lang)}</span>
+                      <span className="shrink-0 whitespace-nowrap">{tk.messages_count} {tx("messages", "پیام")}</span>
                     </span>
                   </span>
-                  <span className="text-[0.7rem] font-medium text-accent">{tx("Open", "مشاهده")}</span>
+                  <span className="shrink-0 whitespace-nowrap text-[0.7rem] font-medium text-accent">{tx("Open", "مشاهده")}</span>
                 </Link>
               ))}
             </div>
@@ -388,15 +388,15 @@ function SupportContent() {
               <div className="ds-glass-strong p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[0.7rem] text-faint">{detail.ticket_no}</span>
+                    <div className="portal-chip-row gap-2">
+                      <span className="shrink-0 font-mono text-[0.7rem] text-faint">{detail.ticket_no}</span>
                       <StatusBadge status={detail.status} />
-                      <span className="badge badge-muted">{priorityLabel(detail.priority)}</span>
+                      <span className="badge badge-muted shrink-0">{priorityLabel(detail.priority)}</span>
                     </div>
-                    <h1 className="mt-1.5 text-xl font-bold text-fg">{detail.subject}</h1>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-muted">
-                      <span>{tx("Opened", "ایجاد")}: {formatDateTime(detail.created_at, lang)}</span>
-                      {detail.application ? <span>· {detail.application.name}</span> : null}
+                    <h1 className="mt-1.5 truncate whitespace-nowrap text-xl font-bold text-fg">{detail.subject}</h1>
+                    <div className="mt-1.5 flex items-center gap-2 whitespace-nowrap text-[0.68rem] text-muted">
+                      <span className="truncate">{tx("Opened", "ایجاد")}: {formatDateTime(detail.created_at, lang)}</span>
+                      {detail.application ? <span className="truncate">· {detail.application.name}</span> : null}
                     </div>
                   </div>
                   {detail.application ? (
@@ -418,14 +418,14 @@ function SupportContent() {
                   return (
                     <div key={msg.id} className={`ds-glass p-4 ${mine ? "sm:ms-10" : "sm:me-10"}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`flex h-7 w-7 items-center justify-center rounded-lg text-[0.65rem] font-bold ${owner ? "bg-accent/20 text-accent" : "bg-cyan/15 text-cyan"}`}>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[0.65rem] font-bold ${owner ? "bg-accent/20 text-accent" : "bg-cyan/15 text-cyan"}`}>
                             {owner ? "AR" : mine ? "ME" : "SY"}
                           </span>
-                          <span className="text-xs font-semibold text-fg">{msg.sender_name}</span>
-                          {owner ? <span className="badge badge-purple py-0! text-[0.6rem]">{tx("ARION Support", "پشتیبانی ARION")}</span> : null}
+                          <span className="truncate whitespace-nowrap text-xs font-semibold text-fg">{msg.sender_name}</span>
+                          {owner ? <span className="badge badge-purple shrink-0 py-0! text-[0.6rem]">{tx("ARION Support", "پشتیبانی ARION")}</span> : null}
                         </div>
-                        <span className="text-[0.64rem] text-faint">{formatDateTime(msg.created_at, lang)}</span>
+                        <span className="shrink-0 whitespace-nowrap text-[0.64rem] text-faint">{formatDateTime(msg.created_at, lang)}</span>
                       </div>
                       {msg.body ? <p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-fg/90">{msg.body}</p> : null}
                       {msg.attachments.map((att) => (

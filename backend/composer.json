@@ -1,6 +1,6 @@
 {
     "name": "amiraligrr/arion-backend",
-    "description": "ARION — Amiraligrr Resource & Infrastructure Operations Network (private infrastructure backend)",
+    "description": "ARION — Powered by ARION (private infrastructure backend)",
     "type": "project",
     "license": "proprietary",
     "require": {

@@ -80,16 +80,16 @@ export default function PortalPointsPage() {
                   {tx("Points unlock achievements, prestige and opt-in leaderboard ranking. Activity is verified on the server from connected apps.", "امتیازها دستاوردها، اعتبار و رتبه در جدول اختیاری را باز می‌کنند. فعالیت در سرور از اپ‌های متصل بررسی می‌شود.")}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:min-w-[280px]">
-                <div className="ds-glass-soft px-4 py-3">
-                  <div className="text-[0.65rem] text-faint">{tx("Lifetime earned", "مجموع کسب‌شده")}</div>
-                  <div className="tnum mt-1 inline-flex items-center gap-1 text-lg font-bold text-ok">
+              <div className="grid w-full grid-cols-2 gap-3 sm:min-w-[280px] sm:w-auto">
+                <div className="ds-glass-soft min-w-0 px-4 py-3">
+                  <div className="truncate whitespace-nowrap text-[0.65rem] text-faint">{tx("Lifetime earned", "مجموع کسب‌شده")}</div>
+                  <div className="tnum mt-1 inline-flex items-center gap-1 whitespace-nowrap text-lg font-bold text-ok">
                     <ArrowUpRight size={15} /> {formatNumber(data.lifetime_earned, lang)}
                   </div>
                 </div>
-                <div className="ds-glass-soft px-4 py-3">
-                  <div className="text-[0.65rem] text-faint">{tx("Deductions", "کسرها")}</div>
-                  <div className="tnum mt-1 inline-flex items-center gap-1 text-lg font-bold text-bad">
+                <div className="ds-glass-soft min-w-0 px-4 py-3">
+                  <div className="truncate whitespace-nowrap text-[0.65rem] text-faint">{tx("Deductions", "کسرها")}</div>
+                  <div className="tnum mt-1 inline-flex items-center gap-1 whitespace-nowrap text-lg font-bold text-bad">
                     <ArrowDownRight size={15} /> {formatNumber(negative, lang)}
                   </div>
                 </div>
@@ -111,13 +111,13 @@ export default function PortalPointsPage() {
             <div className="ds-glass overflow-hidden lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-fg"><History size={16} className="text-accent" /> {tx("Points history", "تاریخچه امتیازها")}</div>
-                <div className="flex flex-wrap gap-1">
+                <div className="scroll-thin flex max-w-full items-center gap-1 overflow-x-auto">
                   {(["all", "rule", "achievement", "adjustment"] as Filter[]).map((f) => (
                     <button
                       key={f}
                       type="button"
                       onClick={() => setFilter(f)}
-                      className={`rounded-lg px-2.5 py-1.5 text-[0.68rem] font-medium transition ${filter === f ? "bg-accent text-white" : "text-muted hover:bg-white/5 hover:text-fg"}`}
+                      className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[0.68rem] font-medium transition ${filter === f ? "bg-accent text-white" : "text-muted hover:bg-white/5 hover:text-fg"}`}
                     >
                       {f === "all" ? tx("All", "همه") : sourceLabel(f)}
                       <span className="tnum ms-1 opacity-70">{formatNumber(sourceCounts[f] ?? 0, lang)}</span>
@@ -133,8 +133,8 @@ export default function PortalPointsPage() {
                   action={<Link href="/portal/apps/" className="btn btn-secondary btn-sm">{tx("Connected apps", "اپ‌های متصل")}</Link>}
                 />
               ) : (
-                <div className="scroll-thin max-h-[520px] overflow-y-auto">
-                  <table className="table">
+                <div className="table-wrap scroll-thin max-h-[520px] overflow-y-auto">
+                  <table className="table min-w-[560px]">
                     <thead>
                       <tr>
                         <th>{tx("Reason", "دلیل")}</th>
@@ -168,9 +168,9 @@ export default function PortalPointsPage() {
             </div>
           </div>
 
-          <div className="ds-glass flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-muted">
-            <span className="inline-flex items-center gap-2"><Trophy size={15} className="text-amber-300" /> {tx("Want to see how you rank?", "می‌خواهید رتبه خود را ببینید؟")}</span>
-            <Link href="/portal/leaderboard/" className="btn btn-primary btn-sm gap-1.5"><Medal size={14} /> {tx("Open leaderboard", "باز کردن جدول امتیازات")}</Link>
+          <div className="ds-glass flex flex-col items-start gap-3 p-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-2 whitespace-nowrap"><Trophy size={15} className="shrink-0 text-amber-300" /> <span className="truncate">{tx("Want to see how you rank?", "می‌خواهید رتبه خود را ببینید؟")}</span></span>
+            <Link href="/portal/leaderboard/" className="btn btn-primary btn-sm shrink-0 gap-1.5"><Medal size={14} /> {tx("Open leaderboard", "باز کردن جدول امتیازات")}</Link>
           </div>
         </div>
       ) : null}

@@ -33,25 +33,11 @@ final class PortalService
              FROM sessions s JOIN installations i ON i.id = s.installation_id WHERE i.arion_user_id = ?',
             [$userId]
         );
-        $eventsCount = (int) Database::value('SELECT COUNT(*) FROM events e JOIN installations i ON i.id = e.installation_id WHERE i.arion_user_id = ?', [$userId]);
-        $activeDays = (int) Database::value('SELECT COUNT(DISTINCT DATE(e.occurred_at)) FROM events e JOIN installations i ON i.id = e.installation_id WHERE i.arion_user_id = ?', [$userId]);
         $hasUsage = (int) ($sessionsRow['timed_sessions'] ?? 0) > 0;
         $achievements = GamificationService::userAchievements($user);
         $unlocked = count(array_filter($achievements, fn (array $a) => $a['unlocked']));
         $openTickets = (int) Database::value("SELECT COUNT(*) FROM support_tickets WHERE user_id = ? AND status IN ('open','answered','pending')", [$userId]);
         $totalTickets = (int) Database::value('SELECT COUNT(*) FROM support_tickets WHERE user_id = ?', [$userId]);
-        $recentEvents = Database::fetchAll(
-            'SELECT e.id, e.name, e.occurred_at, e.properties, a.app_id AS app_public_id, a.name AS app_name, a.icon_path AS app_icon_path
-             FROM events e JOIN installations i ON i.id = e.installation_id JOIN applications a ON a.id = e.application_id
-             WHERE i.arion_user_id = ? ORDER BY e.occurred_at DESC, e.id DESC LIMIT 12',
-            [$userId]
-        );
-        $recentSessions = Database::fetchAll(
-            'SELECT s.id, s.started_at, s.ended_at, s.duration_seconds, s.events_count, a.app_id AS app_public_id, a.name AS app_name, a.icon_path AS app_icon_path
-             FROM sessions s JOIN installations i ON i.id = s.installation_id JOIN applications a ON a.id = s.application_id
-             WHERE i.arion_user_id = ? ORDER BY s.started_at DESC LIMIT 6',
-            [$userId]
-        );
         $recentTickets = Database::fetchAll('SELECT id, ticket_no, subject, status, priority, updated_at FROM support_tickets WHERE user_id = ? ORDER BY updated_at DESC LIMIT 5', [$userId]);
         $perApp = self::perAppUsage($userId, null);
         return [
@@ -61,8 +47,6 @@ final class PortalService
                 'usage_seconds' => $hasUsage ? (int) round((float) ($sessionsRow['usage_seconds'] ?? 0)) : null,
                 'has_usage_data' => $hasUsage,
                 'sessions' => (int) ($sessionsRow['sessions'] ?? 0),
-                'events' => $eventsCount,
-                'active_days' => $activeDays,
                 'points' => (int) $user['points_balance'],
                 'achievements_unlocked' => $unlocked,
                 'achievements_total' => count($achievements),
@@ -70,22 +54,7 @@ final class PortalService
                 'total_tickets' => $totalTickets,
             ],
             'connected_apps' => array_slice($connected, 0, 6),
-            'usage_by_app' => array_slice($perApp, 0, 6),
-            'recent_activity' => array_map(fn (array $e) => [
-                'id' => (int) $e['id'],
-                'name' => $e['name'],
-                'occurred_at' => $e['occurred_at'],
-                'properties' => $e['properties'] !== null ? json_decode((string) $e['properties'], true) : null,
-                'application' => self::appPublic($e),
-            ], $recentEvents),
-            'recent_sessions' => array_map(fn (array $s) => [
-                'id' => (int) $s['id'],
-                'started_at' => $s['started_at'],
-                'ended_at' => $s['ended_at'],
-                'duration_seconds' => $s['duration_seconds'] !== null ? (int) $s['duration_seconds'] : null,
-                'events_count' => (int) $s['events_count'],
-                'application' => self::appPublic($s),
-            ], $recentSessions),
+            'usage_by_app' => array_values(array_filter($perApp, fn (array $a) => $a['has_usage_data'] && $a['usage_seconds'] !== null)),
             'recent_tickets' => array_map(fn (array $t) => [
                 'id' => (int) $t['id'], 'ticket_no' => $t['ticket_no'], 'subject' => $t['subject'], 'status' => $t['status'], 'priority' => $t['priority'], 'updated_at' => $t['updated_at'],
             ], $recentTickets),
@@ -216,10 +185,18 @@ final class PortalService
             }
         }
         $list = array_values($map);
-        usort($list, fn (array $a, array $b) => ($b['events'] + $b['sessions']) <=> ($a['events'] + $a['sessions']));
+        usort($list, function (array $a, array $b): int {
+            $aSeconds = $a['has_usage_data'] ? (int) ($a['usage_seconds'] ?? 0) : -1;
+            $bSeconds = $b['has_usage_data'] ? (int) ($b['usage_seconds'] ?? 0) : -1;
+            if ($aSeconds !== $bSeconds) {
+                return $bSeconds <=> $aSeconds;
+            }
+            return ($b['sessions'] ?? 0) <=> ($a['sessions'] ?? 0);
+        });
         return $list;
     }
 
+    /** User-facing play time summary. No raw logs, events, records or session listings are exposed. */
     public static function activity(array $user, int $days = 30): array
     {
         $userId = (int) $user['id'];
@@ -235,53 +212,34 @@ final class PortalService
              WHERE i.arion_user_id = ? AND s.started_at >= ? AND s.started_at < ? GROUP BY DATE(s.started_at)',
             [$userId, $fromDt, $toEx]
         );
-        $eventDaily = Database::fetchAll(
-            'SELECT DATE(e.occurred_at) d, COUNT(*) c FROM events e JOIN installations i ON i.id = e.installation_id
-             WHERE i.arion_user_id = ? AND e.occurred_at >= ? AND e.occurred_at < ? GROUP BY DATE(e.occurred_at)',
-            [$userId, $fromDt, $toEx]
-        );
         $sMap = [];
         foreach ($sessionDaily as $r) {
             $sMap[$r['d']] = $r;
         }
-        $eMap = [];
-        foreach ($eventDaily as $r) {
-            $eMap[$r['d']] = (int) $r['c'];
-        }
+
         $daily = [];
         $totalUsage = 0;
         $hasAnyUsage = false;
-        $totalSessions = 0;
-        $totalEvents = 0;
-        $activeDays = 0;
-        $weekBuckets = ['current' => ['usage_seconds' => 0, 'sessions' => 0, 'events' => 0, 'has_usage_data' => false], 'previous' => ['usage_seconds' => 0, 'sessions' => 0, 'events' => 0, 'has_usage_data' => false]];
+        $weekBuckets = [
+            'current' => ['usage_seconds' => 0, 'has_usage_data' => false],
+            'previous' => ['usage_seconds' => 0, 'has_usage_data' => false],
+        ];
         $weekStart = gmdate('Y-m-d', time() - ((int) gmdate('N') - 1) * 86400);
         $prevWeekStart = gmdate('Y-m-d', strtotime($weekStart . ' UTC') - 7 * 86400);
         for ($i = $days - 1; $i >= 0; $i--) {
             $date = gmdate('Y-m-d', time() - $i * 86400);
             $s = $sMap[$date] ?? null;
-            $ev = $eMap[$date] ?? 0;
             $hasData = $s !== null && (int) $s['timed_sessions'] > 0;
             $usage = $hasData ? (int) round((float) $s['usage_seconds']) : null;
-            $ses = (int) ($s['sessions'] ?? 0);
-            $daily[] = ['date' => $date, 'usage_seconds' => $usage, 'sessions' => $ses, 'events' => $ev];
+            $daily[] = ['date' => $date, 'usage_seconds' => $usage];
             if ($hasData) {
                 $hasAnyUsage = true;
                 $totalUsage += (int) $usage;
             }
-            $totalSessions += $ses;
-            $totalEvents += $ev;
-            if ($ses > 0 || $ev > 0) {
-                $activeDays++;
-            }
             $bucket = $date >= $weekStart ? 'current' : ($date >= $prevWeekStart ? 'previous' : null);
-            if ($bucket !== null) {
-                $weekBuckets[$bucket]['sessions'] += $ses;
-                $weekBuckets[$bucket]['events'] += $ev;
-                if ($hasData) {
-                    $weekBuckets[$bucket]['usage_seconds'] += (int) $usage;
-                    $weekBuckets[$bucket]['has_usage_data'] = true;
-                }
+            if ($bucket !== null && $hasData) {
+                $weekBuckets[$bucket]['usage_seconds'] += (int) $usage;
+                $weekBuckets[$bucket]['has_usage_data'] = true;
             }
         }
         foreach ($weekBuckets as &$b) {
@@ -290,50 +248,27 @@ final class PortalService
             }
         }
         unset($b);
-        $appUsage = self::perAppUsage($userId, $fromDate);
-        $recentSessions = Database::fetchAll(
-            'SELECT s.id, s.started_at, s.ended_at, s.duration_seconds, s.events_count, s.app_version, i.device_model, i.platform,
-                    a.app_id AS app_public_id, a.name AS app_name, a.icon_path AS app_icon_path
-             FROM sessions s JOIN installations i ON i.id = s.installation_id JOIN applications a ON a.id = s.application_id
-             WHERE i.arion_user_id = ? ORDER BY s.started_at DESC LIMIT 40',
-            [$userId]
+
+        $perApp = array_map(
+            fn (array $a) => [
+                'app_id' => $a['app_id'],
+                'name' => $a['name'],
+                'icon_url' => $a['icon_url'],
+                'has_usage_data' => $a['has_usage_data'],
+                'usage_seconds' => $a['usage_seconds'],
+            ],
+            self::perAppUsage($userId, $fromDate)
         );
-        $recentEvents = Database::fetchAll(
-            'SELECT e.id, e.name, e.occurred_at, e.properties, a.app_id AS app_public_id, a.name AS app_name, a.icon_path AS app_icon_path
-             FROM events e JOIN installations i ON i.id = e.installation_id JOIN applications a ON a.id = e.application_id
-             WHERE i.arion_user_id = ? ORDER BY e.occurred_at DESC, e.id DESC LIMIT 60',
-            [$userId]
-        );
+
         return [
             'range' => ['from' => $fromDate, 'to' => $toDate, 'days' => $days],
             'totals' => [
                 'has_usage_data' => $hasAnyUsage,
                 'usage_seconds' => $hasAnyUsage ? $totalUsage : null,
-                'sessions' => $totalSessions,
-                'events' => $totalEvents,
-                'active_days' => $activeDays,
             ],
             'weekly' => $weekBuckets,
-            'per_app' => $appUsage,
+            'per_app' => $perApp,
             'daily' => $daily,
-            'recent_sessions' => array_map(fn (array $s) => [
-                'id' => (int) $s['id'],
-                'started_at' => $s['started_at'],
-                'ended_at' => $s['ended_at'],
-                'duration_seconds' => $s['duration_seconds'] !== null ? (int) $s['duration_seconds'] : null,
-                'events_count' => (int) $s['events_count'],
-                'app_version' => $s['app_version'],
-                'device_model' => $s['device_model'],
-                'platform' => $s['platform'],
-                'application' => self::appPublic($s),
-            ], $recentSessions),
-            'recent_events' => array_map(fn (array $e) => [
-                'id' => (int) $e['id'],
-                'name' => $e['name'],
-                'occurred_at' => $e['occurred_at'],
-                'properties' => $e['properties'] !== null ? json_decode((string) $e['properties'], true) : null,
-                'application' => self::appPublic($e),
-            ], $recentEvents),
         ];
     }
 

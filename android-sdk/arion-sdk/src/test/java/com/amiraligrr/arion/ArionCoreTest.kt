@@ -125,13 +125,38 @@ class ArionCoreTest {
     @Test
     fun mandatoryBrandingWordingIsExact() {
         assertEquals("Powered by ARION", ArionBranding.POWERED_BY)
-        assertEquals("(Amiraligrr Resource & Infrastructure Operations Network)", ArionBranding.NETWORK_NAME)
-        assertEquals("founded by Amiraligrr , for everyone , everywhere", ArionBranding.FOUNDING_LINE)
-        assertEquals("Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network)", ArionBranding.COMPACT_LINE)
-        assertEquals(
-            "Powered by ARION\n(Amiraligrr Resource & Infrastructure Operations Network)\n\nfounded by Amiraligrr , for everyone , everywhere",
-            ArionBranding.FULL_ATTRIBUTION,
+        assertEquals("Powered by ARION", ArionBranding.COMPACT_LINE)
+        assertEquals("Powered by ARION", ArionBranding.FULL_ATTRIBUTION)
+    }
+
+    @Test
+    fun userRoleAndAdminFlagAreParsedAndSerialized() {
+        val profile = ArionUser.fromJson(
+            JSONObject(
+                """
+                {
+                  "sub": "pairwise_123",
+                  "preferred_username": "amir",
+                  "name": "Amir",
+                  "role": "admin",
+                  "is_admin": true
+                }
+                """.trimIndent()
+            )
         )
+        assertTrue(profile.isAdmin)
+        assertEquals("admin", profile.role)
+        val stored = profile.toJson()
+        assertEquals("admin", stored.getString("role"))
+        assertTrue(stored.getBoolean("is_admin"))
+        val standard = ArionUser.fromJson(JSONObject("""{"sub":"x","role":"user","is_admin":false}"""))
+        assertFalse(standard.isAdmin)
+        assertEquals("user", standard.role)
+        val legacy = ArionUser.fromJson(JSONObject("""{"sub":"x"}"""))
+        assertFalse(legacy.isAdmin)
+        val linked = legacy.mergedWithLink(JSONObject("""{"role":"admin","is_admin":true}"""))
+        assertTrue(linked.isAdmin)
+        assertEquals("admin", linked.role)
     }
 
     @Test

@@ -441,6 +441,10 @@ def main():
     # duplicate resend must not award points twice
     st, b, _ = sdk_call("POST", "/sdk/events", key_a, {"installation_id": inst_a, "session_id": "sess-" + sfx, "app_version": "1.0.0", "events": events}, expect=200)
     check("duplicate events skipped", b["data"]["accepted"] == 0 and b["data"]["duplicates"] == 6)
+    st, b, _ = sdk_call("POST", "/sdk/app-open", key_a, {"installation_id": inst_a, "event_id": f"open-{sfx}-1", "app_version": "1.0.0", "platform": "android", "properties": {"source": "own-server"}}, expect=200)
+    check("server-side app-open log accepted", b["data"]["accepted"] == 1 and b["data"]["app_open"] is True, str(b["data"]))
+    st, b, _ = sdk_call("POST", "/sdk/app-open", key_a, {"installation_id": inst_a, "event_id": f"open-{sfx}-1"}, expect=200)
+    check("server-side app-open log is idempotent", b["data"]["accepted"] == 0 and b["data"]["duplicates"] == 1, str(b["data"]))
     st, pts, _ = sdk_call("GET", "/me/points", key_a, token=tok_a["access_token"], expect=200)
     check("points ledger: rule daily limit + achievements awarded once", pts["data"]["balance"] == 95 and pts["data"]["lifetime_earned"] == 95, str(pts["data"]["balance"]))
     sources = [h["source_type"] for h in pts["data"]["history"]]
@@ -484,9 +488,9 @@ def main():
     item_a = next((a for a in apps["data"]["items"] if a["app_id"] == app_a["app_id"]), None)
     check("connected apps lists app A with permissions + usage", item_a is not None and item_a["status"] == "connected" and any(p["scope"] == "profile" for p in item_a["permissions"]) and item_a["usage"]["events"] >= 6, str(apps["data"])[:400])
     st, ov, _ = user_a.call("GET", "/account/overview", expect=200)
-    check("portal overview aggregates real account data", ov["data"]["stats"]["connected_apps"] >= 1 and ov["data"]["stats"]["points"] == 105 and ov["data"]["stats"]["achievements_unlocked"] == 2 and len(ov["data"]["recent_activity"]) > 0)
+    check("portal overview aggregates play time and achievements without logs", ov["data"]["stats"]["connected_apps"] >= 1 and ov["data"]["stats"]["points"] == 105 and ov["data"]["stats"]["achievements_unlocked"] == 2 and "usage_by_app" in ov["data"] and "recent_activity" not in ov["data"] and "recent_sessions" not in ov["data"])
     st, act, _ = user_a.call("GET", "/me/activity?days=7", expect=200)
-    check("activity endpoint returns per-app, daily, sessions and events", len(act["data"]["daily"]) == 7 and any(a["app_id"] == app_a["app_id"] for a in act["data"]["per_app"]) and "recent_sessions" in act["data"] and "has_usage_data" in act["data"]["totals"])
+    check("play time endpoint returns per-app and daily usage without logs", len(act["data"]["daily"]) == 7 and any(a["app_id"] == app_a["app_id"] for a in act["data"]["per_app"]) and "has_usage_data" in act["data"]["totals"] and "recent_sessions" not in act["data"] and "recent_events" not in act["data"] and "recent_records" not in act["data"])
     # owner overview identity + analytics authenticated users
     st, ident, _ = owner.call("GET", "/identity/overview", expect=200)
     check("owner identity overview counts accounts + active users", ident["data"]["stats"]["total_accounts"] >= 2 and ident["data"]["stats"]["active_today"] >= 1 and len(ident["data"]["series"]) == 7)

@@ -58,26 +58,26 @@ export default function PortalAchievementsPage() {
 
       {data ? (
         <div className="space-y-5">
-          <div className="ds-glass-strong p-5 sm:p-6">
+          <div className="ds-glass-strong p-4 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-500/12 text-amber-300">
-                  <Trophy size={22} />
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-500/12 text-amber-300 sm:h-12 sm:w-12">
+                  <Trophy size={20} className="sm:h-[22px] sm:w-[22px]" />
                 </span>
-                <div>
-                  <div className="text-sm font-semibold text-fg">{tx("Your achievement progress", "پیشرفت دستاوردهای شما")}</div>
-                  <div className="mt-0.5 text-xs text-muted">
+                <div className="min-w-0">
+                  <div className="truncate whitespace-nowrap text-sm font-semibold text-fg">{tx("Your achievement progress", "پیشرفت دستاوردهای شما")}</div>
+                  <div className="mt-0.5 whitespace-nowrap text-xs text-muted">
                     <span className="tnum font-semibold text-fg">{formatNumber(data.unlocked, lang)}</span> / {formatNumber(data.total, lang)} {tx("unlocked", "باز شده")}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-panel2/60 p-1">
                 {(["all", "unlocked", "locked"] as Filter[]).map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setFilter(f)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${filter === f ? "bg-accent text-white" : "border border-line bg-input text-muted hover:text-fg"}`}
+                    className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${filter === f ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
                   >
                     {f === "all" ? tx("All", "همه") : f === "unlocked" ? tx("Unlocked", "باز شده") : tx("Locked", "قفل")}
                   </button>
@@ -129,29 +129,29 @@ export default function PortalAchievementsPage() {
                           </span>
                         </div>
                         <p className="mt-1 text-xs leading-5 text-muted">{a.description || tx("Complete the required activity in the app to unlock.", "برای باز شدن، فعالیت لازم را در اپ کامل کنید.")}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[0.65rem]">
+                        <div className="portal-chip-row mt-2 text-[0.65rem]">
                           <span className="ds-chip py-0! text-[0.62rem]"><Coins size={11} className="text-amber-300" /> +{formatNumber(a.points, lang)} {tx("points", "امتیاز")}</span>
-                          <span className="ds-chip py-0! text-[0.62rem]">{a.scope === "global" ? tx("All apps", "همه اپ‌ها") : a.app_name ?? tx("App", "اپ")}</span>
+                          <span className="ds-chip max-w-full truncate py-0! text-[0.62rem]">{a.scope === "global" ? tx("All apps", "همه اپ‌ها") : a.app_name ?? tx("App", "اپ")}</span>
                         </div>
                       </div>
                     </div>
                     <div className="relative mt-4">
-                      <div className="flex items-center justify-between text-[0.64rem] text-faint">
-                        <span>
+                      <div className="flex items-center justify-between gap-2 whitespace-nowrap text-[0.64rem] text-faint">
+                        <span className="min-w-0 flex-1 truncate">
                           {a.unlocked
                             ? a.unlocked_at
                               ? `${tx("Unlocked", "باز شده")} ${formatDateTime(a.unlocked_at, lang)}`
                               : tx("Unlocked", "باز شده")
                             : `${tx("Progress", "پیشرفت")}: ${formatNumber(currentProgress, lang)} / ${formatNumber(targetProgress, lang)}`}
                         </span>
-                        <span className="tnum">{formatNumber(progress, lang)}%</span>
+                        <span className="tnum shrink-0">{formatNumber(progress, lang)}%</span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-input">
                         <div className={`h-full rounded-full ${a.unlocked ? "bg-gradient-to-r from-amber-400 to-fuchsia-400" : "bg-accent/70"}`} style={{ width: `${Math.max(a.unlocked ? 100 : 4, progress)}%` }} />
                       </div>
                     </div>
                     {a.rule ? (
-                      <div className="relative mt-3 rounded-lg border border-line/60 bg-input/40 px-2.5 py-2 font-mono text-[0.62rem] text-faint">
+                      <div className="relative mt-3 truncate whitespace-nowrap rounded-lg border border-line/60 bg-input/40 px-2.5 py-2 font-mono text-[0.62rem] text-faint">
                         {a.rule.event}
                         {a.rule.property ? ` · ${a.rule.property} ${a.rule.operator ?? "=="} ${String(a.rule.value ?? "")}` : ""}
                         {a.rule.count && a.rule.count > 1 ? ` ×${a.rule.count}` : ""}

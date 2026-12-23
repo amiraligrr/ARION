@@ -18,6 +18,10 @@ data class ArionUser(
     val city: String?,
     val phoneNumber: String?,
     val phoneVerified: Boolean,
+    /** ARION account role: `user` or `admin`. */
+    val role: String = "user",
+    /** True when this ARION account is an administrator. */
+    val isAdmin: Boolean = false,
     val claims: Map<String, Any?>,
 ) {
     internal fun toJson(): JSONObject {
@@ -32,6 +36,8 @@ data class ArionUser(
             .put("city", city ?: JSONObject.NULL)
             .put("phone_number", phoneNumber ?: JSONObject.NULL)
             .put("phone_verified", phoneVerified)
+            .put("role", role)
+            .put("is_admin", isAdmin)
         val c = JSONObject()
         claims.forEach { (k, v) -> c.put(k, JSONObject.wrap(v) ?: JSONObject.NULL) }
         obj.put("claims", c)
@@ -40,6 +46,19 @@ data class ArionUser(
 
     internal fun mergedWithLink(linkUser: JSONObject?): ArionUser {
         if (linkUser == null) return this
+        val linkRole = linkUser.optString("role", "").trim().lowercase()
+        val resolvedRole = when {
+            linkUser.has("is_admin") -> if (linkUser.optBoolean("is_admin", isAdmin)) "admin" else "user"
+            linkRole.isNotBlank() -> linkRole
+            else -> role
+        }
+        val resolvedAdmin = if (linkUser.has("is_admin")) {
+            linkUser.optBoolean("is_admin", isAdmin)
+        } else if (linkRole.isNotBlank()) {
+            linkRole == "admin"
+        } else {
+            isAdmin
+        }
         return copy(
             userId = linkUser.optString("user_id", "").ifBlank { userId },
             username = linkUser.optString("username", "").ifBlank { username },
@@ -50,12 +69,17 @@ data class ArionUser(
             city = linkUser.optString("city", "").ifBlank { city },
             phoneNumber = linkUser.optString("phone", "").ifBlank { phoneNumber },
             phoneVerified = if (linkUser.has("phone_verified")) linkUser.optBoolean("phone_verified", phoneVerified) else phoneVerified,
+            role = resolvedRole.ifBlank { "user" },
+            isAdmin = resolvedAdmin,
         )
     }
 
     internal companion object {
         fun fromJson(json: JSONObject): ArionUser {
             val claimsMap = runCatching { ArionConfigResolver.jsonToKotlin(json) as? Map<String, Any?> }.getOrNull() ?: emptyMap()
+            val roleRaw = json.optString("role", "").trim().lowercase()
+            val resolvedRole = roleRaw.ifBlank { if (json.optBoolean("is_admin", false)) "admin" else "user" }
+            val resolvedAdmin = if (json.has("is_admin")) json.optBoolean("is_admin", false) else resolvedRole == "admin"
             return ArionUser(
                 subject = json.optString("sub", ""),
                 userId = json.optString("user_id", "").ifBlank { null },
@@ -67,6 +91,8 @@ data class ArionUser(
                 city = json.optString("city", "").ifBlank { null },
                 phoneNumber = json.optString("phone_number", json.optString("phone", "")).ifBlank { null },
                 phoneVerified = json.optBoolean("phone_number_verified", json.optBoolean("phone_verified", false)),
+                role = resolvedRole,
+                isAdmin = resolvedAdmin,
                 claims = claimsMap,
             )
         }

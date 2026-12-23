@@ -4,9 +4,7 @@
 
 # ARION
 
-### Amiraligrr Resource & Infrastructure Operations Network
-
-**founded by Amiraligrr , for everyone , everywhere**
+### Powered by ARION
 
 A private, single-owner platform **and connected account layer** for the Android applications covered by ARION.
 
@@ -70,13 +68,10 @@ Every connected Android application must display the official attribution. This 
 
 ```text
 Powered by ARION
-(Amiraligrr Resource & Infrastructure Operations Network)
-
-founded by Amiraligrr , for everyone , everywhere
 ```
 
-- **Full branding component** (`ARIONBrandingView` — variant `FULL`): logo + both attribution lines. Required in the application's About / information screen.
-- **Compact component** (`COMPACT`): compact attribution block with founding line, ideal for an opt-in main-screen footer.
+- **Full branding component** (`ARIONBrandingView` — variant `FULL`): logo + `Powered by ARION`. Required in the application's About / information screen.
+- **Compact component** (`COMPACT`): compact `Powered by ARION` attribution, ideal for an opt-in main-screen footer.
 - **Logo-only component** (`LOGO`): ARION mark only.
 - **Dark / light variants** (`theme = auto | dark | light`).
 - The same exact wording is used in the public landing page, user portal, owner console and generated integration docs.
@@ -698,10 +693,7 @@ Status of verification is recorded in [`docs/testing.md`](docs/testing.md). Only
 
 <div align="center">
 
-**Powered by ARION**  
-**(Amiraligrr Resource & Infrastructure Operations Network)**
-
-*founded by Amiraligrr , for everyone , everywhere*
+**Powered by ARION**
 
 GitHub: [github.com/amiraligrr](https://github.com/amiraligrr)
 

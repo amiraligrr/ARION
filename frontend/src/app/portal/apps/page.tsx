@@ -76,9 +76,9 @@ export default function PortalAppsPage() {
                 <img src={app.icon_url} alt={app.name} className="h-full w-full object-cover" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="truncate text-base font-semibold text-fg">{app.name}</h2>
-                  <span className="badge badge-ok"><span className="status-dot status-dot-ok" /> {tx("Connected", "متصل")}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-fg">{app.name}</h2>
+                  <span className="badge badge-ok shrink-0"><span className="status-dot status-dot-ok" /> {tx("Connected", "متصل")}</span>
                 </div>
                 <div className="mt-1 truncate font-mono text-[0.65rem] text-faint">{app.package_name}</div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-muted">
@@ -91,33 +91,29 @@ export default function PortalAppsPage() {
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="ds-glass-soft px-3 py-2.5">
-                <div className="text-[0.62rem] text-faint">{tx("Time in app", "زمان استفاده")}</div>
-                <div className="mt-1 text-sm font-semibold text-fg">
+                <div className="whitespace-nowrap text-[0.62rem] text-faint">{tx("Play time", "زمان استفاده")}</div>
+                <div className="mt-1 truncate text-sm font-semibold text-fg">
                   {app.usage.has_usage_data && app.usage.usage_seconds !== null ? formatDuration(app.usage.usage_seconds, lang) : "—"}
                 </div>
               </div>
               <div className="ds-glass-soft px-3 py-2.5">
-                <div className="text-[0.62rem] text-faint">{tx("Sessions", "نشست‌ها")}</div>
-                <div className="mt-1 text-sm font-semibold text-fg">{formatNumber(app.usage.sessions, lang)}</div>
-              </div>
-              <div className="ds-glass-soft px-3 py-2.5">
-                <div className="text-[0.62rem] text-faint">{tx("Events", "رویدادها")}</div>
-                <div className="mt-1 text-sm font-semibold text-fg">{formatNumber(app.usage.events, lang)}</div>
+                <div className="whitespace-nowrap text-[0.62rem] text-faint">{tx("Achievements", "دستاوردها")}</div>
+                <div className="mt-1 truncate text-sm font-semibold text-fg">{formatNumber(app.usage.achievements, lang)}</div>
               </div>
             </div>
             {!app.usage.has_usage_data ? (
-              <p className="mt-2 text-[0.64rem] text-faint">{tx("No timed session data yet — event counts are still tracked.", "هنوز داده زمان‌دار نشست ثبت نشده — شمارش رویدادها همچنان انجام می‌شود.")}</p>
+              <p className="mt-2 truncate text-[0.64rem] text-faint">{tx("Play time appears after your first timed session.", "زمان استفاده پس از اولین نشست زمان‌دار نمایش داده می‌شود.")}</p>
             ) : null}
 
             <div className="mt-4">
               <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-wider text-faint">{tx("Permissions you granted", "دسترسی‌های اعطاشده")}</div>
               <div className="space-y-1.5">
                 {app.permissions.map((p) => (
-                  <div key={p.scope} className="flex items-start gap-2 rounded-lg border border-line/70 bg-input/50 px-3 py-2 text-[0.7rem]">
-                    <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-ok" />
-                    <div className="min-w-0">
+                  <div key={p.scope} className="flex items-center gap-2 rounded-lg border border-line/70 bg-input/50 px-3 py-2 text-[0.7rem]">
+                    <CheckCircle2 size={13} className="shrink-0 text-ok" />
+                    <div className="min-w-0 flex-1 truncate" title={`${lang === "fa" && FA_PERMS[p.scope] ? FA_PERMS[p.scope] : p.label} · ${p.scope}`}>
                       <span className="font-medium text-fg">{lang === "fa" && FA_PERMS[p.scope] ? FA_PERMS[p.scope] : p.label}</span>
                       <span className="text-faint"> · </span>
                       <span className="text-muted">{lang === "fa" && FA_PERMS[p.scope] ? `${p.scope}` : p.description}</span>

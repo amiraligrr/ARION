@@ -297,55 +297,91 @@ internal class ArionRuntime {
         if (!initialized || !validKey) return
         if (!flushing.compareAndSet(false, true)) return
         try {
-            syncIdentifyIfNeeded()
-            if (!moduleEnabled(ArionModule.ANALYTICS)) return
-            val q = queue ?: return
-            val p = prefs ?: return
-            val h = http ?: return
-            val batchLimit = config.maxBatchSize.coerceIn(1, 100)
-            var iterations = 0
-            while (iterations < 10) {
-                val batch = q.peekBatch(batchLimit, System.currentTimeMillis())
-                if (batch.isEmpty()) break
-                iterations++
-                val eventsArray = JSONArray()
-                batch.forEach { queued ->
-                    runCatching { eventsArray.put(JSONObject(queued.payload)) }
-                }
-                if (eventsArray.length() == 0) {
-                    q.remove(batch.map { it.id })
-                    continue
-                }
-                val body = JSONObject()
-                    .put("installation_id", p.installationId)
-                    .put("app_version", deviceInfo().appVersion)
-                    .put("sdk_version", ArionSdk.VERSION)
-                    .put("platform", "android")
-                    .put("events", eventsArray)
-                val sid = p.sessionId
-                if (sid != null) body.put("session_id", sid)
-                val res = h.post("/sdk/events", body.toString())
-                when {
-                    res.isSuccess -> {
-                        // Server accepted valid events and reports per-item rejections; either way the batch is settled.
-                        q.remove(batch.map { it.id })
-                        if (batch.size < batchLimit) break
-                    }
-                    res.code == 401 || res.code == 403 || res.code == 404 -> {
-                        ArionLogger.w("Events rejected by server (${res.code}); dropping batch of ${batch.size}")
-                        q.remove(batch.map { it.id })
-                        break
-                    }
-                    else -> {
-                        q.markFailed(batch, System.currentTimeMillis(), res.retryAfterSeconds)
-                        break
-                    }
-                }
+            if (moduleEnabled(ArionModule.ANALYTICS)) {
+                syncIdentifyIfNeeded()
+                flushEventsNow()
+            }
+            if (moduleEnabled(ArionModule.RECORDS)) {
+                flushRecordsNow()
             }
         } catch (t: Throwable) {
             ArionLogger.e("flush error", t)
         } finally {
             flushing.set(false)
+        }
+    }
+
+    private fun flushEventsNow() {
+        val q = queue ?: return
+        val p = prefs ?: return
+        val h = http ?: return
+        val batchLimit = config.maxBatchSize.coerceIn(1, 100)
+        var iterations = 0
+        while (iterations < 10) {
+            val batch = q.peekBatch(batchLimit, System.currentTimeMillis())
+            if (batch.isEmpty()) break
+            iterations++
+            val eventsArray = JSONArray()
+            batch.forEach { queued ->
+                runCatching { eventsArray.put(JSONObject(queued.payload)) }
+            }
+            if (eventsArray.length() == 0) {
+                q.remove(batch.map { it.id })
+                continue
+            }
+            val body = JSONObject()
+                .put("installation_id", p.installationId)
+                .put("app_version", deviceInfo().appVersion)
+                .put("sdk_version", ArionSdk.VERSION)
+                .put("platform", "android")
+                .put("events", eventsArray)
+            val sid = p.sessionId
+            if (sid != null) body.put("session_id", sid)
+            val res = h.post("/sdk/events", body.toString())
+            when {
+                res.isSuccess -> {
+                    // Server accepted valid events and reports per-item rejections; either way the batch is settled.
+                    q.remove(batch.map { it.id })
+                    if (batch.size < batchLimit) break
+                }
+                res.code == 401 || res.code == 403 || res.code == 404 -> {
+                    ArionLogger.w("Events rejected by server (${res.code}); dropping batch of ${batch.size}")
+                    q.remove(batch.map { it.id })
+                    break
+                }
+                else -> {
+                    q.markFailed(batch, System.currentTimeMillis(), res.retryAfterSeconds)
+                    break
+                }
+            }
+        }
+    }
+
+    private fun flushRecordsNow() {
+        val q = queue ?: return
+        val h = http ?: return
+        var iterations = 0
+        while (iterations < 8) {
+            val batch = q.peekRecordBatch(20, System.currentTimeMillis())
+            if (batch.isEmpty()) break
+            iterations++
+            var retryLater = false
+            for (item in batch) {
+                val res = h.post("/sdk/records", item.payload)
+                when {
+                    res.isSuccess -> q.removeRecords(listOf(item.id))
+                    res.code in 400..499 && res.code != 408 && res.code != 429 -> {
+                        ArionLogger.w("Record ${item.recordUid} (${item.schemaName}) rejected (${res.code}); dropping")
+                        q.removeRecords(listOf(item.id))
+                    }
+                    else -> {
+                        q.markRecordsFailed(listOf(item), System.currentTimeMillis(), res.retryAfterSeconds)
+                        retryLater = true
+                        break
+                    }
+                }
+            }
+            if (retryLater || batch.size < 20) break
         }
     }
 
@@ -477,12 +513,24 @@ internal class ArionRuntime {
                     .put("installation_id", p.installationId)
                     .put("data", ArionValidators.toJsonObject(data))
                 val res = h.post("/sdk/records", body.toString())
-                if (res.isSuccess) {
-                    val id = runCatching { JSONObject(res.body ?: "{}").optJSONObject("data")?.optLong("id", -1L) ?: -1L }.getOrDefault(-1L)
-                    id
-                } else {
-                    val parsed = res.parsedError
-                    throw ArionException(parsed.message ?: "Record request failed (${res.code})", parsed.code)
+                when {
+                    res.isSuccess -> {
+                        runCatching { JSONObject(res.body ?: "{}").optJSONObject("data")?.optLong("id", -1L) ?: -1L }.getOrDefault(-1L)
+                    }
+                    res.code in 400..499 && res.code != 408 && res.code != 429 -> {
+                        val parsed = res.parsedError
+                        throw ArionException(parsed.message ?: "Record request failed (${res.code})", parsed.code)
+                    }
+                    else -> {
+                        // Offline or transient failure: persist first, then retry with the shared flush loop.
+                        val q = queue
+                        if (q != null) {
+                            q.enqueueRecord(UUID.randomUUID().toString(), schema, body.toString())
+                            q.trimRecords(config.maxQueueSize.coerceAtLeast(1))
+                        }
+                        scheduleFlushSoon()
+                        -1L
+                    }
                 }
             }
             deliver(callback, result)

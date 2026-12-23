@@ -18,6 +18,8 @@ export interface ArionUser {
   gender: string;
   phone_verified: boolean;
   points_balance: number;
+  role?: "user" | "admin";
+  is_admin?: boolean;
   created_at: string;
   phone?: string;
   privacy?: ArionPrivacy;
@@ -83,8 +85,6 @@ export interface PortalOverview {
     usage_seconds: number | null;
     has_usage_data: boolean;
     sessions: number;
-    events: number;
-    active_days: number;
     points: number;
     achievements_unlocked: number;
     achievements_total: number;
@@ -98,34 +98,27 @@ export interface PortalOverview {
     icon_url: string;
     has_usage_data: boolean;
     usage_seconds: number | null;
-    sessions: number;
-    events: number;
-    last_activity_at: string | null;
-  }>;
-  recent_activity: Array<{
-    id: number;
-    name: string;
-    occurred_at: string;
-    properties: Record<string, unknown> | null;
-    application: AppCompact | null;
-  }>;
-  recent_sessions: Array<{
-    id: number;
-    started_at: string;
-    ended_at: string | null;
-    duration_seconds: number | null;
-    events_count: number;
-    application: AppCompact | null;
   }>;
   recent_tickets: Array<{ id: number; ticket_no: string; subject: string; status: string; priority: string; updated_at: string }>;
 }
 
+export interface PortalRecord {
+  id: number;
+  schema_name: string;
+  application: AppCompact;
+  app_id: string | null;
+  app_name: string | null;
+  app_icon_url: string;
+  data: Record<string, unknown> | null;
+  created_at: string;
+}
+
 export interface PortalActivity {
   range: { from: string; to: string; days: number };
-  totals: { has_usage_data: boolean; usage_seconds: number | null; sessions: number; events: number; active_days: number };
+  totals: { has_usage_data: boolean; usage_seconds: number | null };
   weekly: {
-    current: { usage_seconds: number | null; sessions: number; events: number; has_usage_data: boolean };
-    previous: { usage_seconds: number | null; sessions: number; events: number; has_usage_data: boolean };
+    current: { usage_seconds: number | null; has_usage_data: boolean };
+    previous: { usage_seconds: number | null; has_usage_data: boolean };
   };
   per_app: Array<{
     app_id: string;
@@ -133,29 +126,8 @@ export interface PortalActivity {
     icon_url: string;
     has_usage_data: boolean;
     usage_seconds: number | null;
-    sessions: number;
-    events: number;
-    last_activity_at: string | null;
   }>;
-  daily: Array<{ date: string; usage_seconds: number | null; sessions: number; events: number }>;
-  recent_sessions: Array<{
-    id: number;
-    started_at: string;
-    ended_at: string | null;
-    duration_seconds: number | null;
-    events_count: number;
-    app_version: string | null;
-    device_model: string | null;
-    platform: string | null;
-    application: AppCompact | null;
-  }>;
-  recent_events: Array<{
-    id: number;
-    name: string;
-    occurred_at: string;
-    properties: Record<string, unknown> | null;
-    application: AppCompact | null;
-  }>;
+  daily: Array<{ date: string; usage_seconds: number | null }>;
 }
 
 export interface AchievementItem {
@@ -311,8 +283,10 @@ export interface IdentityAccountDetail {
     achievements: number;
     support_tickets: number;
     points_lifetime?: number;
+    records?: number;
     [key: string]: number | undefined;
   };
+  recent_records?: PortalRecord[];
   sessions?: Array<{ id: number; ip_hash?: string; user_agent?: string | null; created_at: string; last_seen_at?: string; expires_at: string; revoked_at?: string | null; is_current?: boolean }>;
   connected_apps?: Array<{ app_id: string; name: string; icon_url: string; scopes?: string[]; last_connected_at?: string | null; status?: string }>;
   connections?: Array<{ app_id: string; app_name: string; icon_url: string; client_id?: string; scopes?: string[]; last_connected_at?: string | null; status?: string }>;

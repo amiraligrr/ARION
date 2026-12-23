@@ -3,7 +3,7 @@ info:
   title: ARION API
   version: 1.0.0
   description: |
-    ARION — Amiraligrr Resource & Infrastructure Operations Network.
+    ARION — Powered by ARION.
 
     ARION ecosystem API with three strictly separate authentication domains:
 
@@ -1164,6 +1164,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /sdk/app-open:
+    post:
+      tags: [SDK — Events & Identity]
+      operationId: sdkAppOpen
+      summary: Record a standard `app_open` event (for apps that also keep their own server/admin logs)
+      description: |
+        Records one idempotent `app_open` event in ARION so daily app opens and active users are tracked centrally in addition to the app's own server logs.
+        Android apps using the official SDK already send this automatically.
+      security: [{ clientKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installation_id]
+              properties:
+                installation_id: { type: string, description: Stable anonymous installation/device identifier (6-80 chars) }
+                event_id: { type: string, description: Optional idempotency key for retries }
+                session_id: { type: string }
+                occurred_at: { description: ISO-8601 string or epoch seconds/milliseconds; defaults to now }
+                app_version: { type: string }
+                sdk_version: { type: string }
+                platform: { type: string, example: android }
+                properties: { type: object, additionalProperties: true, description: Optional key/value metadata (max 8 KB serialized) }
+      responses:
+        '200':
+          description: Ingestion report (`accepted`, `duplicates`, `app_open`, `event_id`)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /sdk/events:
     post:
       tags: [SDK — Events & Identity]
@@ -2211,7 +2246,7 @@ paths:
     get:
       tags: [User Portal]
       operationId: get_me_activity
-      summary: "Personal activity, sessions and usage summary"
+      summary: "Personal play time summary per app (no raw logs or event listings)"
       security:
         - userSession: []
         - userBearer: []

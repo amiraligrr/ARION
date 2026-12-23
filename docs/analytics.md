@@ -5,6 +5,7 @@ ARION aggregates analytics from raw events, sessions and installations stored in
 ## Data flow
 
 1. SDK queues events offline (SQLite) and posts batches to `POST /api/v1/sdk/events` (max 100 events/batch, default limit 100).
+   Apps that have their own backend/admin panel can also send a single standard `app_open` event via `POST /api/v1/sdk/app-open` (idempotent by `event_id`) in addition to their own server logs. Daily app opens are counted from these `app_open` events.
 2. The server resolves the application from the client key, validates each event, upserts the installation and session, and inserts events with `INSERT` guarded by the unique key `(application_id, event_uid)`.
 3. Retries with the same event UUID are counted as duplicates and skipped.
 4. Session metrics are maintained on `sessions`:

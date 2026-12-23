@@ -435,6 +435,72 @@ final class IngestService
         ];
     }
 
+    /**
+     * Server-to-server app-open log for apps that run their own backend/admin panel.
+     * Records a standard `app_open` event in ARION in addition to the app's own server logs.
+     */
+    public static function ingestAppOpen(array $app, array $payload, ?string $ipHash = null): array
+    {
+        $v = Validator::validate($payload, [
+            'installation_id' => 'required|string|min:6|max:80',
+            'event_id' => 'nullable|string|min:6|max:80',
+            'session_id' => 'nullable|string|max:80',
+            'occurred_at' => 'nullable',
+            'app_version' => 'nullable|string|max:40',
+            'sdk_version' => 'nullable|string|max:32',
+            'platform' => 'nullable|string|max:20',
+            'properties' => 'nullable|array',
+        ]);
+        self::assertUid($v['installation_id'], 'installation_id');
+        if (isset($v['session_id'])) {
+            self::assertUid($v['session_id'], 'session_id');
+        }
+        $eventId = isset($v['event_id']) && is_string($v['event_id']) ? trim($v['event_id']) : '';
+        if ($eventId !== '' && !preg_match(self::UID_PATTERN, $eventId)) {
+            throw ApiException::validation(['event_id' => ['event_id has an invalid format.']]);
+        }
+        if ($eventId === '') {
+            $eventId = 'appopen_' . bin2hex(random_bytes(10));
+        }
+        $properties = $v['properties'] ?? null;
+        if ($properties !== null && $properties !== [] && array_is_list($properties)) {
+            throw ApiException::validation(['properties' => ['properties must be an object keyed by property name.']]);
+        }
+        $rawTime = array_key_exists('occurred_at', $v) && $v['occurred_at'] !== null && $v['occurred_at'] !== ''
+            ? $v['occurred_at']
+            : gmdate('Y-m-d\TH:i:s.v\Z');
+        $occurredAt = self::parseEventTime($rawTime);
+        if ($occurredAt === null) {
+            throw ApiException::validation(['occurred_at' => ['occurred_at must be a valid recent timestamp.']]);
+        }
+        $event = [
+            'id' => $eventId,
+            'name' => 'app_open',
+            'timestamp' => $occurredAt,
+        ];
+        if (is_array($properties) && $properties !== []) {
+            $event['properties'] = $properties;
+        }
+        $body = [
+            'installation_id' => $v['installation_id'],
+            'platform' => is_string($v['platform'] ?? null) && $v['platform'] !== '' ? $v['platform'] : 'android',
+            'events' => [$event],
+        ];
+        if (!empty($v['session_id'])) {
+            $body['session_id'] = $v['session_id'];
+        }
+        if (is_string($v['app_version'] ?? null) && $v['app_version'] !== '') {
+            $body['app_version'] = $v['app_version'];
+        }
+        if (is_string($v['sdk_version'] ?? null) && $v['sdk_version'] !== '') {
+            $body['sdk_version'] = $v['sdk_version'];
+        }
+        $result = self::ingestEvents($app, $body, $ipHash);
+        $result['app_open'] = true;
+        $result['event_id'] = $eventId;
+        return $result;
+    }
+
     public static function identify(array $app, array $payload): array
     {
         $v = Validator::validate($payload, [

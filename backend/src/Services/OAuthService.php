@@ -312,7 +312,12 @@ final class OAuthService
 
     public static function claimsFor(array $user, array $scopes, string $clientId): array
     {
-        $claims = ['sub' => self::pairwiseSub($user, $clientId)];
+        $role = in_array($user['role'] ?? 'user', IdentityService::ROLES, true) ? ($user['role'] ?? 'user') : 'user';
+        $claims = [
+            'sub' => self::pairwiseSub($user, $clientId),
+            'role' => $role,
+            'is_admin' => $role === 'admin',
+        ];
         if (in_array('profile', $scopes, true)) {
             $claims['name'] = $user['display_name'] !== '' ? $user['display_name'] : trim($user['first_name'] . ' ' . $user['last_name']);
             $claims['given_name'] = $user['first_name'];

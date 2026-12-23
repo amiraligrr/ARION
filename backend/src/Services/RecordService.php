@@ -213,6 +213,123 @@ final class RecordService
         return self::find($result['id']);
     }
 
+    /** @return array<string,mixed> */
+    private static function formatUserRecord(array $row): array
+    {
+        $application = [
+            'app_id' => $row['app_id'] ?? null,
+            'name' => $row['app_name'] ?? null,
+            'icon_url' => AppService::iconUrl(['app_id' => $row['app_id'] ?? null, 'icon_path' => $row['app_icon_path'] ?? null]),
+        ];
+        return [
+            'id' => (int) $row['id'],
+            'schema_name' => $row['schema_name'],
+            'application' => $application,
+            'app_id' => $row['app_id'] ?? null,
+            'app_name' => $row['app_name'] ?? null,
+            'app_icon_url' => $application['icon_url'],
+            'data' => json_decode((string) $row['data'], true),
+            'created_at' => $row['created_at'],
+        ];
+    }
+
+    /**
+     * Record history for a single ARION end user, scoped by linked installations only.
+     * @param array<string,mixed> $filters
+     * @return array{items:array<int,array<string,mixed>>,total:int,page:int,per_page:int}
+     */
+    public static function userRecords(array $user, array $filters = []): array
+    {
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $perPage = max(1, min(100, (int) ($filters['per_page'] ?? 25)));
+        $joins = 'FROM dynamic_records r
+                  JOIN installations i ON i.id = r.installation_id
+                  JOIN applications a ON a.id = r.application_id';
+        $where = ['i.arion_user_id = ?'];
+        $params = [(int) $user['id']];
+        if (!empty($filters['app_id'])) {
+            $app = AppService::findRaw((string) $filters['app_id']);
+            if (!$app) {
+                throw ApiException::validation(['app_id' => ['Unknown application.']]);
+            }
+            $where[] = 'r.application_id = ?';
+            $params[] = $app['id'];
+        }
+        if (!empty($filters['schema'])) {
+            $where[] = 'r.schema_name = ?';
+            $params[] = (string) $filters['schema'];
+        }
+        if (!empty($filters['from'])) {
+            $where[] = 'r.created_at >= ?';
+            $params[] = self::parseDate((string) $filters['from'], 'from') . ' 00:00:00';
+        }
+        if (!empty($filters['to'])) {
+            $where[] = 'r.created_at < DATE_ADD(?, INTERVAL 1 DAY)';
+            $params[] = self::parseDate((string) $filters['to'], 'to') . ' 00:00:00';
+        }
+        $whereSql = implode(' AND ', $where);
+        $total = (int) Database::value("SELECT COUNT(*) {$joins} WHERE {$whereSql}", $params);
+        $offset = ($page - 1) * $perPage;
+        $rows = Database::fetchAll(
+            "SELECT r.*, a.app_id, a.name AS app_name, a.icon_path AS app_icon_path
+             {$joins}
+             WHERE {$whereSql}
+             ORDER BY r.created_at DESC, r.id DESC
+             LIMIT {$perPage} OFFSET {$offset}",
+            $params
+        );
+        return [
+            'items' => array_map(fn (array $r) => self::formatUserRecord($r), $rows),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+        ];
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public static function recentForUser(int $userId, ?string $fromDt = null, ?string $toEx = null, int $limit = 25): array
+    {
+        $where = ['i.arion_user_id = ?'];
+        $params = [$userId];
+        if ($fromDt !== null) {
+            $where[] = 'r.created_at >= ?';
+            $params[] = $fromDt;
+        }
+        if ($toEx !== null) {
+            $where[] = 'r.created_at < ?';
+            $params[] = $toEx;
+        }
+        $limit = max(1, min(100, $limit));
+        $rows = Database::fetchAll(
+            'SELECT r.*, a.app_id, a.name AS app_name, a.icon_path AS app_icon_path
+             FROM dynamic_records r
+             JOIN installations i ON i.id = r.installation_id
+             JOIN applications a ON a.id = r.application_id
+             WHERE ' . implode(' AND ', $where) . "
+             ORDER BY r.created_at DESC, r.id DESC LIMIT {$limit}",
+            $params
+        );
+        return array_map(fn (array $r) => self::formatUserRecord($r), $rows);
+    }
+
+    public static function countForUser(int $userId, ?string $fromDt = null, ?string $toEx = null): int
+    {
+        $where = ['i.arion_user_id = ?'];
+        $params = [$userId];
+        if ($fromDt !== null) {
+            $where[] = 'r.created_at >= ?';
+            $params[] = $fromDt;
+        }
+        if ($toEx !== null) {
+            $where[] = 'r.created_at < ?';
+            $params[] = $toEx;
+        }
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM dynamic_records r JOIN installations i ON i.id = r.installation_id WHERE ' . implode(' AND ', $where),
+            $params
+        );
+    }
+
     private static function format(array $row): array
     {
         return [

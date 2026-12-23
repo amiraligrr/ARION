@@ -390,7 +390,7 @@ def main():
     # --- AI instructions --------------------------------------------------
     status, body, _ = call("GET", f"/apps/{app_id}/ai-instructions", expect=200)
     md = body["data"]["markdown"]
-    check("AI instructions include key, base URL, modules, branding", key in md and BASE in md and "analytics" in md and "Powered by ARION" in md and "(Amiraligrr Resource & Infrastructure Operations Network)" in md and "founded by Amiraligrr , for everyone , everywhere" in md)
+    check("AI instructions include key, base URL, modules, branding", key in md and BASE in md and "analytics" in md and "Powered by ARION" in md and "founded by" not in md and "Resource & Infrastructure" not in md)
     check("AI instructions include schema sampling", "ARION.record(\"wheel_spin\"" in md)
     st, raw, hdrs = call("GET", f"/apps/{app_id}/ai-instructions?format=markdown", raw=True)
     check("AI instructions markdown format", st == 200 and raw.startswith(b"# ARION Integration Instructions"))

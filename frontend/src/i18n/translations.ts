@@ -119,8 +119,6 @@ export const en = {
   "nav.menu": "Open menu",
   "nav.ecosystem": "Apps covered by ARION",
   "nav.creatorLine1": "Powered by ARION",
-  "nav.creatorLine2": "(Amiraligrr Resource & Infrastructure Operations Network)",
-  "nav.creatorLine3": "founded by Amiraligrr , for everyone , everywhere",
   "nav.collapsedHint": "ARION",
 
   // Top bar
@@ -161,8 +159,6 @@ export const en = {
   "login.privateNote": "There is no public registration, no customer accounts and no billing. Only the platform owner can enter.",
   "login.invalidCredentials": "Invalid username or password.",
   "login.brandLine1": "Powered by ARION",
-  "login.brandLine2": "(Amiraligrr Resource & Infrastructure Operations Network)",
-  "login.brandLine3": "founded by Amiraligrr , for everyone , everywhere",
   "login.copyright": "Private infrastructure · All rights reserved",
 
   // Overview
@@ -1019,7 +1015,7 @@ export const en = {
   "settings.defaultTheme": "Default branding theme",
   "settings.showOnAbout": "Show full attribution on About screens",
   "settings.showCompactFooter": "Allow compact footer on main screen",
-  "settings.brandingNote": "Mandatory wording: Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network) — founded by Amiraligrr , for everyone , everywhere.",
+  "settings.brandingNote": "The required attribution wording is exactly: Powered by ARION.",
   "settings.apiTitle": "API limits & defaults",
   "settings.apiDesc": "Rate limits and payload limits applied by the API. Changes take effect on the next request.",
   "settings.clientRateLimit": "Client requests / minute (per app + IP)",
@@ -1306,8 +1302,6 @@ export const fa: Record<TranslationKey, string> = {
   "nav.menu": "باز کردن منو",
   "nav.ecosystem": "اپلیکیشن‌های تحت پوشش ARION",
   "nav.creatorLine1": "Powered by ARION",
-  "nav.creatorLine2": "(Amiraligrr Resource & Infrastructure Operations Network)",
-  "nav.creatorLine3": "founded by Amiraligrr , for everyone , everywhere",
   "nav.collapsedHint": "ARION",
 
   "topbar.searchPlaceholder": "جستجوی اپلیکیشن‌ها، اسکیماها، کمپین‌ها…",
@@ -1346,8 +1340,6 @@ export const fa: Record<TranslationKey, string> = {
   "login.privateNote": "هیچ ثبت‌نام عمومی، حساب مشتری یا پرداختی وجود ندارد. فقط مالک پلتفرم می‌تواند وارد شود.",
   "login.invalidCredentials": "نام کاربری یا رمز عبور نادرست است.",
   "login.brandLine1": "Powered by ARION",
-  "login.brandLine2": "(Amiraligrr Resource & Infrastructure Operations Network)",
-  "login.brandLine3": "founded by Amiraligrr , for everyone , everywhere",
   "login.copyright": "زیرساخت خصوصی · تمامی حقوق محفوظ است",
 
   "overview.greeting": "سلام، {name}!",
@@ -2192,7 +2184,7 @@ export const fa: Record<TranslationKey, string> = {
   "settings.defaultTheme": "پوسته پیش‌فرض برندینگ",
   "settings.showOnAbout": "نمایش اعتبار کامل در صفحه درباره ما",
   "settings.showCompactFooter": "اجازه پاورقی فشرده در صفحه اصلی",
-  "settings.brandingNote": "متن اجباری: Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network) — founded by Amiraligrr , for everyone , everywhere.",
+  "settings.brandingNote": "متن اجباری اعتبار دقیقاً این است: Powered by ARION.",
   "settings.apiTitle": "محدودیت‌ها و پیش‌فرض‌های API",
   "settings.apiDesc": "محدودیت نرخ و حجم درخواست‌ها که API اعمال می‌کند. تغییرات از درخواست بعدی اعمال می‌شوند.",
   "settings.clientRateLimit": "درخواست کلاینت در دقیقه (هر اپ + IP)",

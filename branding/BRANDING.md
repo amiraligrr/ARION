@@ -1,6 +1,6 @@
 # ARION Branding System
 
-Official visual identity for **ARION — Amiraligrr Resource & Infrastructure Operations Network**.
+Official visual identity for **ARION — Powered by ARION**.
 
 ## Mandatory attribution
 
@@ -8,19 +8,16 @@ Every Android application connected to ARION must include the following exact te
 
 ```text
 Powered by ARION
-(Amiraligrr Resource & Infrastructure Operations Network)
-
-founded by Amiraligrr , for everyone , everywhere
 ```
 
 Availability:
 
-- Full branding component (`ARIONBrandingView` variant `FULL`): logo + both attribution lines. Use on About / Settings / App information screens.
-- Compact branding component (`COMPACT`): compact attribution block with founding line. Suitable for footers.
-- Logo-only component (`LOGO`): ARION mark only. Pair it with the full attribution in the About screen.
+- Full branding component (`ARIONBrandingView` variant `FULL`): logo + `Powered by ARION`. Use on About / Settings / App information screens.
+- Compact branding component (`COMPACT`): compact `Powered by ARION` attribution. Suitable for footers.
+- Logo-only component (`LOGO`): ARION mark only. Pair it with `Powered by ARION` in the About screen.
 - Dark and light variants (`app:arionBrandingTheme="dark|light|auto"`).
 - Optional compact footer on a main screen is opt-in per application via Remote Config (`branding.show_compact_footer`).
-- The full attribution must always remain reachable in the application's About / information section (`branding.show_on_about`).
+- The attribution must always remain reachable in the application's About / information section (`branding.show_on_about`).
 
 ## Visual language
 
@@ -57,9 +54,7 @@ Availability:
 ## Product identity
 
 - Product name: **ARION**
-- Full name: **Amiraligrr Resource & Infrastructure Operations Network**
-- Tagline: **founded by Amiraligrr , for everyone , everywhere**
-- Attribution: **Powered by ARION (Amiraligrr Resource & Infrastructure Operations Network)**
+- Attribution: **Powered by ARION**
 - Creator / owner: **Amiraligrr** — https://github.com/amiraligrr
 
 ARION is a private infrastructure platform owned and operated exclusively by Amiraligrr. All registered applications belong to the same owner.

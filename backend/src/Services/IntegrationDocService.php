@@ -7,8 +7,6 @@ namespace Arion\Services;
 final class IntegrationDocService
 {
     public const BRANDING_LINE_1 = 'Powered by ARION';
-    public const BRANDING_LINE_2 = '(Amiraligrr Resource & Infrastructure Operations Network)';
-    public const BRANDING_LINE_3 = 'founded by Amiraligrr , for everyone , everywhere';
 
     /**
      * Generate application-specific AI integration instructions (markdown).
@@ -259,12 +257,9 @@ final class IntegrationDocService
             $l[] = '';
             $l[] = '```text';
             $l[] = self::BRANDING_LINE_1;
-            $l[] = self::BRANDING_LINE_2;
-            $l[] = '';
-            $l[] = self::BRANDING_LINE_3;
             $l[] = '```';
             $l[] = '';
-            $l[] = 'Exact wording is mandatory — do not translate, shorten or rewrite it. Use the SDK branding view:';
+            $l[] = 'The wording is mandatory — do not translate, shorten or rewrite it. Use the SDK branding view:';
             $l[] = '';
             $l[] = '```xml';
             $l[] = '<!-- About / Settings screen -->';
@@ -281,7 +276,7 @@ final class IntegrationDocService
             $l[] = 'aboutContainer.addView(branding)';
             $l[] = '```';
             $l[] = '';
-            $l[] = 'Current dashboard branding settings: variant `' . $variant . '`, theme `' . $theme . '`, show on About: ' . ($showOnAbout ? 'yes' : 'no') . ', compact footer: ' . ($showCompact ? 'yes' : 'no') . '. Variants: `FULL` (logo + both attribution lines), `COMPACT` (compact attribution + founding line), `LOGO` (logo mark only). The full attribution must always remain reachable in About/Settings.';
+            $l[] = 'Current dashboard branding settings: variant `' . $variant . '`, theme `' . $theme . '`, show on About: ' . ($showOnAbout ? 'yes' : 'no') . ', compact footer: ' . ($showCompact ? 'yes' : 'no') . '. Variants: `FULL` (logo + Powered by ARION), `COMPACT` (compact Powered by ARION), `LOGO` (logo mark only). The attribution must always remain reachable in About/Settings.';
             $l[] = '';
         }
         if ($has('error_reports')) {
@@ -328,6 +323,38 @@ final class IntegrationDocService
         $l[] = '';
         $l[] = 'The SDK exchanges the authorization code, stores rotating refresh tokens in private SharedPreferences, links this installation to the ARION account, and never embeds a client secret (all ARION Android clients are public clients). Scopes supported: `openid`, `profile`, `profile:city`, `phone`. The app only receives the claims the user consented to.';
         $l[] = '';
+        $l[] = '### 4.9 Apps with their own backend, admin panel or sub-admin (required ARION logging & login)';
+        $l[] = '';
+        $l[] = 'If this application has its own server, sub-admin panel or database, **keep your own logs as before — and additionally send the ARION-required logs below**. ARION must receive its own copy of usage data; do not only store it on your server.';
+        $l[] = '';
+        $l[] = 'Required logs:';
+        $l[] = '';
+        $l[] = '- **App opens per day** — every launch must record the standard `app_open` event in ARION. ARION Analytics calculates daily app opens and active users from these events. On Android the SDK does this automatically (`autoTrackAppOpen = true`); do **not** disable it.';
+        $l[] = '- **Sessions / play time** — `session_start` and `session_end` (with `duration_ms`). The SDK tracks these automatically (`autoTrackSessions = true`).';
+        $l[] = '- **Screens & key actions** — `screen_view`, `feature_used`, `purchase`, or custom `lower_snake_case` events via `ARION.track(...)`.';
+        $l[] = '- **App action history** — validated records via `ARION.record(schema, data)` (for example wheel spins, purchases, saved items) so history is recorded in ARION under the linked ARION user.';
+        $l[] = '';
+        $l[] = 'If the open is recorded by your own backend (web app, server-side launch, or no SDK), mirror it to ARION with the public client key:';
+        $l[] = '';
+        $l[] = '```http';
+        $l[] = 'POST ' . $baseUrl . '/sdk/app-open';
+        $l[] = 'X-ARION-Key: ' . $apiKey;
+        $l[] = 'Content-Type: application/json';
+        $l[] = '';
+        $l[] = json_encode([
+            'installation_id' => 'stable-installation-id',
+            'event_id' => 'appopen-unique-id',
+            'occurred_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'platform' => 'android',
+            'app_version' => (string) ($app['current_version'] ?? '1.0.0'),
+            'properties' => ['source' => 'own-server'],
+        ], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        $l[] = '```';
+        $l[] = '';
+        $l[] = 'For batches or extra events use `POST ' . $baseUrl . '/sdk/events` with `X-ARION-Key` and `events: [{id, name, timestamp, properties}]`. `event_id` is idempotent, so retries never double-count opens.';
+        $l[] = '';
+        $l[] = '**Login with ARION is required too.** Apps with their own server/admin must support ARION account login in addition to their own auth if present: use OAuth 2.0 Authorization Code + PKCE S256 (`/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/jwks`, issuer `' . $baseUrl . '`), verify the RS256 `id_token` against JWKS and exact `redirect_uri`/`aud`/`nonce`, and link the installation with the access token (`POST /sdk/identity/link`) so events and records attribute to the ARION account. Never collect or store ARION passwords and never embed a client secret in a public app.';
+        $l[] = '';
         $l[] = '## 5. Java usage';
         $l[] = '';
         $l[] = '```java';
@@ -364,6 +391,7 @@ final class IntegrationDocService
         if ($has('records')) {
             $l[] = '- [ ] At least one `ARION.record(...)` call is accepted (HTTP 200 accepted=1) and the record appears in Dynamic Data → Record Explorer.';
         }
+        $l[] = '- [ ] If this app has its own server/admin panel: daily `app_open` events appear in ARION Analytics in addition to the app\'s own logs, and Login with ARION works and links the installation to the ARION account.';
         if ($has('our_apps')) {
             $l[] = '- [ ] `ARION.apps.getAll` returns the catalog (or the cached catalog when offline).';
         }
@@ -382,10 +410,7 @@ final class IntegrationDocService
         $l[] = '- [ ] No admin secret, owner token or server key is present anywhere in the APK or source.';
         $l[] = '';
         $l[] = '---';
-        $l[] = 'Powered by ARION';
-        $l[] = '(Amiraligrr Resource & Infrastructure Operations Network)';
-        $l[] = '';
-        $l[] = 'founded by Amiraligrr , for everyone , everywhere';
+        $l[] = self::BRANDING_LINE_1;
         $l[] = '';
         return implode("\n", $l);
     }

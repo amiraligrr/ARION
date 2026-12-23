@@ -128,9 +128,9 @@ export default function PortalSettingsPage() {
                 </button>
               ) : null}
             </div>
-            <div className="ms-auto rounded-xl border border-line bg-input/60 px-3.5 py-2.5 text-[0.68rem]">
+            <div className="ms-auto max-w-full rounded-xl border border-line bg-input/60 px-3.5 py-2.5 text-[0.68rem] sm:ms-auto">
               <div className="text-faint">{tx("User ID", "شناسه کاربر")}</div>
-              <div className="mt-0.5 font-mono text-fg">{user.user_id}</div>
+              <div className="mt-0.5 truncate whitespace-nowrap font-mono text-fg">{user.user_id}</div>
             </div>
           </div>
 
@@ -221,9 +221,9 @@ export default function PortalSettingsPage() {
           <div className="ds-glass p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-fg"><Coins size={16} className="text-amber-300" /> {tx("Account summary", "خلاصه حساب")}</div>
             <div className="mt-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between"><span className="text-muted">{tx("Display name", "نام نمایشی")}</span><span className="font-medium text-fg">{user.display_name}</span></div>
-              <div className="flex items-center justify-between"><span className="text-muted">{tx("Points balance", "موجودی امتیاز")}</span><span className="tnum font-semibold text-fg">{user.points_balance}</span></div>
-              <div className="flex items-center justify-between"><span className="text-muted">{tx("Status", "وضعیت")}</span><span className="badge badge-ok">{user.status ?? "active"}</span></div>
+              <div className="flex items-center justify-between gap-3"><span className="shrink-0 whitespace-nowrap text-muted">{tx("Display name", "نام نمایشی")}</span><span className="min-w-0 truncate whitespace-nowrap font-medium text-fg">{user.display_name}</span></div>
+              <div className="flex items-center justify-between gap-3"><span className="shrink-0 whitespace-nowrap text-muted">{tx("Points balance", "موجودی امتیاز")}</span><span className="tnum shrink-0 font-semibold text-fg">{user.points_balance}</span></div>
+              <div className="flex items-center justify-between gap-3"><span className="shrink-0 whitespace-nowrap text-muted">{tx("Status", "وضعیت")}</span><span className="badge badge-ok">{user.status ?? "active"}</span></div>
             </div>
             <Link href="/portal/security/" className="btn btn-secondary btn-sm mt-4 w-full">{tx("Change password & sessions", "تغییر رمز عبور و نشست‌ها")}</Link>
           </div>

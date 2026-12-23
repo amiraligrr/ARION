@@ -53,6 +53,7 @@ final class IdentityAdminController extends Controller
         $result = IdentityService::adminList([
             'search' => $req->queryString('search'),
             'status' => $req->queryString('status'),
+            'role' => $req->queryString('role'),
             'page' => $req->queryInt('page', 1, 1),
             'per_page' => $req->queryInt('per_page', 25, 1, 100),
         ]);
@@ -71,8 +72,20 @@ final class IdentityAdminController extends Controller
     public function accountStatus(Request $req, array $params): Response
     {
         $user = IdentityService::requireByPublicId((string) ($params['id'] ?? ''));
-        $status = (string) $req->input('status', '');
-        return Response::data(IdentityService::setStatus($user, $status, $this->ownerId($req), $req->ipHash()));
+        $body = $req->body();
+        $hasStatus = array_key_exists('status', $body);
+        $hasRole = array_key_exists('role', $body);
+        if (!$hasStatus && !$hasRole) {
+            throw ApiException::validation(['status' => ['Provide status and/or role to update.']]);
+        }
+        $updated = $user;
+        if ($hasStatus) {
+            $updated = IdentityService::setStatus($user, (string) $body['status'], $this->ownerId($req), $req->ipHash());
+        }
+        if ($hasRole) {
+            $updated = IdentityService::setRole($updated, (string) $body['role'], $this->ownerId($req), $req->ipHash());
+        }
+        return Response::data($updated);
     }
 
     public function revokeSessions(Request $req, array $params): Response

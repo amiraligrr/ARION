@@ -152,6 +152,7 @@ return static function (Router $router): void {
     // ---------------------------------------------------------------------
     $router->post('/sdk/connect', [SdkController::class, 'connect'], $client, 'sdk');
     $router->post('/sdk/events', [SdkController::class, 'events'], $client, 'sdk');
+    $router->post('/sdk/app-open', [SdkController::class, 'appOpen'], $client, 'sdk');
     $router->post('/sdk/identify', [SdkController::class, 'identify'], $client, 'sdk');
     $router->get('/sdk/schemas', [SdkController::class, 'schemas'], $client, 'sdk');
     $router->post('/sdk/records', [SdkController::class, 'records'], $client, 'sdk');

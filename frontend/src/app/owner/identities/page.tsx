@@ -40,8 +40,9 @@ export default function OwnerIdentitiesPage() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 300);
   const [status, setStatus] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [page, setPage] = useState(1);
-  const accounts = useApi<ArionUser[]>("/identity/accounts", { search: debouncedSearch || undefined, status: status || undefined, page, per_page: PAGE_SIZE });
+  const accounts = useApi<ArionUser[]>("/identity/accounts", { search: debouncedSearch || undefined, status: status || undefined, role: roleFilter || undefined, page, per_page: PAGE_SIZE });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<IdentityAccountDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -98,7 +99,7 @@ export default function OwnerIdentitiesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, status]);
+  }, [debouncedSearch, status, roleFilter]);
 
   const loadDetail = async (id: string) => {
     setDetailLoading(true);
@@ -144,6 +145,16 @@ export default function OwnerIdentitiesPage() {
     runAction(next === "active" ? tx("Account activated.", "حساب فعال شد.") : tx("Account suspended.", "حساب معلق شد."), async () => {
       const res = await api<ArionUser>(`/identity/accounts/${id}`, { method: "PATCH", body: { status: next } });
       setDetail((prev) => (prev ? { ...prev, user: { ...prev.user, status: res.data.status ?? next } } : prev));
+    });
+
+  const setAccountRole = (id: string, next: "user" | "admin") =>
+    runAction(next === "admin" ? tx("ARION admin access granted.", "دسترسی مدیر ARION داده شد.") : tx("ARION admin access removed.", "دسترسی مدیر ARION گرفته شد."), async () => {
+      const res = await api<ArionUser>(`/identity/accounts/${id}`, { method: "PATCH", body: { role: next } });
+      setDetail((prev) =>
+        prev
+          ? { ...prev, user: { ...prev.user, role: res.data.role ?? next, is_admin: res.data.is_admin ?? next === "admin" } }
+          : prev,
+      );
     });
 
   const revokeSessions = (id: string) =>
@@ -339,7 +350,7 @@ export default function OwnerIdentitiesPage() {
       <Panel
         className="mt-4"
         title={tx("All ARION accounts", "همه حساب‌های ARION")}
-        description={tx("Search by username, name, phone or user id. Accounts are end users — not administrators.", "جستجو با نام کاربری، نام، شماره تلفن یا شناسه کاربر. این حساب‌ها کاربران نهایی هستند — نه مدیران.")}
+        description={tx("Search by username, name, phone or user id. ARION admin role unlocks admin badges and console links inside connected apps; owner APIs remain protected by the separate owner session.", "جستجو با نام کاربری، نام، شماره تلفن یا شناسه کاربر. نقش مدیر ARION نشان مدیر و لینک کنسول را در اپ‌های متصل فعال می‌کند؛ APIهای مالک همچنان با نشست جداگانه مالک محافظت می‌شوند.")}
         bodyClassName="px-0! pb-0!"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -352,6 +363,11 @@ export default function OwnerIdentitiesPage() {
               <option value="active">{tx("Active", "فعال")}</option>
               <option value="suspended">{tx("Suspended", "معلق")}</option>
               <option value="pending_deletion">{tx("Pending deletion", "در انتظار حذف")}</option>
+            </select>
+            <select className="select h-9! w-36" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+              <option value="">{tx("All roles", "همه نقش‌ها")}</option>
+              <option value="user">{tx("User", "کاربر")}</option>
+              <option value="admin">{tx("ARION Admin", "مدیر ARION")}</option>
             </select>
           </div>
         }
@@ -385,7 +401,12 @@ export default function OwnerIdentitiesPage() {
                             <img src={u.avatar_url} alt="" className="h-full w-full object-cover" />
                           </span>
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-fg">{u.display_name || `${u.first_name} ${u.last_name}`}</div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-semibold text-fg">{u.display_name || `${u.first_name} ${u.last_name}`}</span>
+                              {u.is_admin || u.role === "admin" ? (
+                                <Badge tone="warn" className="shrink-0"><ShieldCheck size={10} /> {tx("Admin", "مدیر")}</Badge>
+                              ) : null}
+                            </div>
                             <div className="truncate text-[0.65rem] text-faint">@{u.username}</div>
                           </div>
                         </div>
@@ -425,6 +446,15 @@ export default function OwnerIdentitiesPage() {
                 ) : (
                   <Button size="sm" variant="secondary" icon={CheckCircle2} loading={busy} onClick={() => void setAccountStatus(detail.user.user_id, "active")}>{tx("Activate", "فعال کردن")}</Button>
                 )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={ShieldCheck}
+                  loading={busy}
+                  onClick={() => void setAccountRole(detail.user.user_id, detail.user.is_admin || detail.user.role === "admin" ? "user" : "admin")}
+                >
+                  {detail.user.is_admin || detail.user.role === "admin" ? tx("Remove ARION admin", "حذف مدیر ARION") : tx("Make ARION admin", "تعیین مدیر ARION")}
+                </Button>
                 <Button size="sm" variant="secondary" icon={RefreshCw} loading={busy} onClick={() => void revokeSessions(detail.user.user_id)}>{tx("Revoke sessions", "خارج کردن نشست‌ها")}</Button>
                 <Button size="sm" variant="secondary" icon={KeyRound} loading={busy} onClick={() => void revokeTokens(detail.user.user_id)}>{tx("Revoke OAuth tokens", "باطل کردن توکن‌ها")}</Button>
               </div>
@@ -446,6 +476,7 @@ export default function OwnerIdentitiesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-fg">{detail.user.display_name}</span>
                   <StatusBadge status={detail.user.status ?? "active"} />
+                  {detail.user.is_admin || detail.user.role === "admin" ? <Badge tone="warn"><ShieldCheck size={11} /> {tx("ARION Admin", "مدیر ARION")}</Badge> : null}
                   {detail.user.phone_verified ? <Badge tone="ok"><BadgeCheck size={11} /> {tx("Phone verified", "شماره تأییدشده")}</Badge> : null}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-muted">
@@ -470,8 +501,8 @@ export default function OwnerIdentitiesPage() {
                   <div className="tnum text-sm font-bold text-fg">{formatNumber(detail.stats.achievements, lang)}</div>
                 </div>
                 <div className="rounded-xl border border-line bg-input/50 px-3 py-2">
-                  <div className="text-[0.6rem] text-faint">{tx("Tickets", "تیکت")}</div>
-                  <div className="tnum text-sm font-bold text-fg">{formatNumber(detail.stats.support_tickets, lang)}</div>
+                  <div className="text-[0.6rem] text-faint">{tx("Records", "رکورد")}</div>
+                  <div className="tnum text-sm font-bold text-fg">{formatNumber(detail.stats.records ?? 0, lang)}</div>
                 </div>
               </div>
             </div>
