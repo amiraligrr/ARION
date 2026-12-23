@@ -419,10 +419,13 @@ final class IngestService
         }
         // Evaluate server-side achievements & point rules for authenticated ARION users (never blocks ingestion on failure).
         if ($acceptedEvents !== [] && !empty($installation['arion_user_id'])) {
-            try {
-                GamificationService::processEvents($app, (int) $installation['arion_user_id'], $acceptedEvents);
-            } catch (\Throwable $e) {
-                error_log('[arion] gamification evaluation failed: ' . $e->getMessage());
+            $ownerStatus = Database::value('SELECT status FROM arion_users WHERE id = ?', [(int) $installation['arion_user_id']]);
+            if ($ownerStatus === 'active') {
+                try {
+                    GamificationService::processEvents($app, (int) $installation['arion_user_id'], $acceptedEvents);
+                } catch (\Throwable $e) {
+                    error_log('[arion] gamification evaluation failed: ' . $e->getMessage());
+                }
             }
         }
 

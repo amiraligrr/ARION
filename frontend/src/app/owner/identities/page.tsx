@@ -49,6 +49,10 @@ export default function OwnerIdentitiesPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [banTarget, setBanTarget] = useState<{ id: string; name: string } | null>(null);
+  const [banReason, setBanReason] = useState("");
+  const [banMode, setBanMode] = useState<"permanent" | "temporary">("permanent");
+  const [banDays, setBanDays] = useState("7");
   const events = useApi<AuthEventItem[]>("/identity/auth-events", { per_page: 8, page: 1 });
   const settingsApi = useApi<{ settings: { identity?: { otp_delivery_mode?: string; otp_debug_autofill?: boolean } } }>("/settings");
   const otpPreview = useApi<{ mode: string; sms_configured?: boolean; debug_mode?: boolean; debug_autofill?: boolean; items: Array<{ id: number; phone: string; purpose: string; code: string; attempts: number; max_attempts: number; expires_at: string; created_at: string }> }>("/identity/otp-preview");
@@ -146,6 +150,39 @@ export default function OwnerIdentitiesPage() {
       const res = await api<ArionUser>(`/identity/accounts/${id}`, { method: "PATCH", body: { status: next } });
       setDetail((prev) => (prev ? { ...prev, user: { ...prev.user, status: res.data.status ?? next } } : prev));
     });
+
+  const openBanDialog = () => {
+    if (!detail) return;
+    setBanReason("");
+    setBanMode("permanent");
+    setBanDays("7");
+    setBanTarget({ id: detail.user.user_id, name: detail.user.display_name || detail.user.username });
+  };
+
+  const banAccount = async () => {
+    if (!banTarget) return;
+    const reason = banReason.trim();
+    if (!reason) {
+      toast.error(tx("Enter a reason for the ban.", "دلیل مسدودیت را وارد کنید."));
+      return;
+    }
+    let days: number | null = null;
+    if (banMode === "temporary") {
+      days = Number(banDays);
+      if (!Number.isInteger(days) || days < 1 || days > 3650) {
+        toast.error(tx("Enter a valid number of days (1 to 3650).", "تعداد روزها را درست وارد کنید (۱ تا ۳۶۵۰)."));
+        return;
+      }
+    }
+    await runAction(tx("Account banned from all applications.", "حساب از همه اپلیکیشن‌ها مسدود شد."), async () => {
+      const res = await api<ArionUser>(`/identity/accounts/${banTarget.id}`, {
+        method: "PATCH",
+        body: { status: "suspended", ban_reason: reason, ban_days: days },
+      });
+      setDetail((prev) => (prev ? { ...prev, user: { ...prev.user, ...res.data, status: "suspended" } } : prev));
+      setBanTarget(null);
+    });
+  };
 
   const setAccountRole = (id: string, next: "user" | "admin") =>
     runAction(next === "admin" ? tx("ARION admin access granted.", "دسترسی مدیر ARION داده شد.") : tx("ARION admin access removed.", "دسترسی مدیر ARION گرفته شد."), async () => {
@@ -361,7 +398,7 @@ export default function OwnerIdentitiesPage() {
             <select className="select h-9! w-36" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">{tx("All statuses", "همه وضعیت‌ها")}</option>
               <option value="active">{tx("Active", "فعال")}</option>
-              <option value="suspended">{tx("Suspended", "معلق")}</option>
+              <option value="suspended">{tx("Banned", "مسدود")}</option>
               <option value="pending_deletion">{tx("Pending deletion", "در انتظار حذف")}</option>
             </select>
             <select className="select h-9! w-36" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
@@ -413,7 +450,7 @@ export default function OwnerIdentitiesPage() {
                       </td>
                       <td className="font-mono text-[0.68rem] text-muted">{u.user_id}</td>
                       <td dir="ltr" className="font-mono text-[0.68rem] text-muted">{u.phone ?? "—"}</td>
-                      <td><StatusBadge status={u.status ?? "active"} /></td>
+                      <td><StatusBadge status={u.status ?? "active"} label={u.status === "suspended" ? tx("Banned", "مسدود") : undefined} /></td>
                       <td className="tnum text-end text-xs font-semibold text-fg">{formatNumber(u.points_balance, lang)}</td>
                       <td className="whitespace-nowrap text-[0.66rem] text-faint">{formatDateTime(u.created_at, lang)}</td>
                       <td className="text-end">
@@ -442,7 +479,7 @@ export default function OwnerIdentitiesPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
                 {detail.user.status === "active" ? (
-                  <Button size="sm" variant="secondary" icon={Ban} loading={busy} onClick={() => void setAccountStatus(detail.user.user_id, "suspended")}>{tx("Suspend", "معلق کردن")}</Button>
+                  <Button size="sm" variant="secondary" icon={Ban} loading={busy} onClick={openBanDialog}>{tx("Ban from all apps", "مسدود کردن از همه اپ‌ها")}</Button>
                 ) : (
                   <Button size="sm" variant="secondary" icon={CheckCircle2} loading={busy} onClick={() => void setAccountStatus(detail.user.user_id, "active")}>{tx("Activate", "فعال کردن")}</Button>
                 )}
@@ -475,7 +512,7 @@ export default function OwnerIdentitiesPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-fg">{detail.user.display_name}</span>
-                  <StatusBadge status={detail.user.status ?? "active"} />
+                  <StatusBadge status={detail.user.status ?? "active"} label={detail.user.status === "suspended" ? tx("Banned", "مسدود") : undefined} />
                   {detail.user.is_admin || detail.user.role === "admin" ? <Badge tone="warn"><ShieldCheck size={11} /> {tx("ARION Admin", "مدیر ARION")}</Badge> : null}
                   {detail.user.phone_verified ? <Badge tone="ok"><BadgeCheck size={11} /> {tx("Phone verified", "شماره تأییدشده")}</Badge> : null}
                 </div>
@@ -488,6 +525,21 @@ export default function OwnerIdentitiesPage() {
                 {detail.user.deletion_requested_at ? (
                   <div className="mt-2 inline-flex rounded-lg border border-warn/25 bg-warn/10 px-2.5 py-1 text-[0.66rem] text-warn">
                     {tx("Deletion requested", "درخواست حذف")} · {formatDateTime(detail.user.deletion_requested_at, lang)}
+                  </div>
+                ) : null}
+                {detail.user.status === "suspended" ? (
+                  <div className="mt-2 rounded-xl border border-bad/25 bg-bad/10 px-3 py-2 text-[0.66rem] leading-5 text-bad">
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <Ban size={12} />
+                      {detail.user.ban_permanent || !detail.user.ban_until
+                        ? tx("Permanently banned from all apps", "مسدودیت دائمی از همه اپ‌ها")
+                        : tx(`Banned until ${formatDateTime(detail.user.ban_until, lang)}`, `مسدود تا ${formatDateTime(detail.user.ban_until, lang)}`)}
+                    </div>
+                    {detail.user.ban_reason ? (
+                      <div className="mt-1 text-fg/85">
+                        {tx("Reason", "دلیل")}: <span className="whitespace-pre-wrap">{detail.user.ban_reason}</span>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -615,6 +667,74 @@ export default function OwnerIdentitiesPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={banTarget !== null}
+        onClose={() => setBanTarget(null)}
+        title={tx("Ban account from all applications", "مسدود کردن حساب از همه اپلیکیشن‌ها")}
+        subtitle={banTarget?.name}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setBanTarget(null)} disabled={busy}>{tx("Cancel", "انصراف")}</Button>
+            <Button variant="danger" icon={Ban} loading={busy} onClick={() => void banAccount()}>{tx("Ban account", "مسدود کردن حساب")}</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-bad/20 bg-bad/5 px-3 py-2.5 text-xs leading-6 text-muted">
+            {tx(
+              "The user will be banned from all applications covered by ARION. All sessions, tokens, app connections and linked installations are revoked immediately. The user sees the reason and duration on the banned page with a support button.",
+              "کاربر از همه اپلیکیشن‌های تحت پوشش ARION مسدود می‌شود. همه نشست‌ها، توکن‌ها، اتصال اپ‌ها و نصب‌های متصل فوراً باطل می‌شوند. کاربر دلیل و مدت را در صفحه مسدودیت همراه با دکمه پشتیبانی می‌بیند.",
+            )}
+          </div>
+          <Field label={tx("Ban reason", "دلیل مسدودیت")} required>
+            <textarea
+              className="textarea"
+              rows={3}
+              maxLength={500}
+              value={banReason}
+              onChange={(e) => setBanReason(e.target.value)}
+              placeholder={tx("Explain why this account is being banned…", "دلیل مسدود کردن این حساب را بنویسید…")}
+            />
+          </Field>
+          <div>
+            <div className="label">{tx("Ban duration", "مدت مسدودیت")}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setBanMode("permanent")}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${banMode === "permanent" ? "border-bad/40 bg-bad/10 text-bad" : "border-line bg-input/50 text-muted hover:text-fg"}`}
+              >
+                {tx("Permanent", "دائمی")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBanMode("temporary")}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${banMode === "temporary" ? "border-bad/40 bg-bad/10 text-bad" : "border-line bg-input/50 text-muted hover:text-fg"}`}
+              >
+                {tx("Temporary", "زمان‌دار")}
+              </button>
+            </div>
+          </div>
+          {banMode === "temporary" ? (
+            <Field label={tx("Number of days", "تعداد روزها")} hint={tx("The ban is lifted automatically after this many days.", "پس از این تعداد روز، مسدودیت به‌صورت خودکار برداشته می‌شود.")}>
+              <input
+                type="number"
+                min={1}
+                max={3650}
+                className="input"
+                value={banDays}
+                onChange={(e) => setBanDays(e.target.value)}
+              />
+            </Field>
+          ) : (
+            <div className="text-[0.68rem] leading-5 text-faint">
+              {tx("A permanent ban stays active until you activate the account again.", "مسدودیت دائمی تا زمانی که حساب را دوباره فعال کنید باقی می‌ماند.")}
+            </div>
+          )}
+        </div>
       </Modal>
     </AppShell>
   );

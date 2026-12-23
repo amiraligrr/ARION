@@ -176,6 +176,7 @@ return static function (Router $router): void {
     $router->post('/account/otp/verify', [AccountController::class, 'verifyOtp'], [], 'account');
     $router->post('/account/register', [AccountController::class, 'register'], [], 'account');
     $router->post('/account/login', [AccountController::class, 'login'], [Middleware::loginThrottle()], 'account');
+    $router->post('/account/ban-appeal', [AccountController::class, 'banAppeal'], [], 'account');
     $router->post('/account/password/reset', [AccountController::class, 'resetPassword'], [], 'account');
     $router->get('/account/me', [AccountController::class, 'me'], $user, 'account');
     $router->post('/account/logout', [AccountController::class, 'logout'], $user, 'account');

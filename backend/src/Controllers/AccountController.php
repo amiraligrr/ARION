@@ -89,6 +89,21 @@ final class AccountController extends Controller
         ]);
     }
 
+    public function banAppeal(Request $req, array $params): Response
+    {
+        $this->throttle($req, 'account_ban_appeal_ip', 10);
+        $token = $req->input('ban_token', '');
+        $message = $req->input('message', '');
+        if (!is_string($token) || $token === '') {
+            throw ApiException::validation(['ban_token' => ['A ban appeal token is required. Sign in again to get a fresh link.']]);
+        }
+        if (!is_string($message)) {
+            throw ApiException::validation(['message' => ['Message is required.']]);
+        }
+        $result = IdentityService::banAppeal($token, $message, $req->ipHash());
+        return Response::data($result, null, 201);
+    }
+
     public function resetPassword(Request $req, array $params): Response
     {
         $this->throttle($req, 'account_reset_ip', 15);

@@ -462,6 +462,9 @@ final class OAuthService
 
     public static function issueAuthorizationCode(array $validated, array $user, string $ipHash, ?string $authTime = null): string
     {
+        if (($user['status'] ?? '') !== 'active') {
+            throw ApiException::forbidden('This ARION account is not available.', 'account_inactive');
+        }
         $code = 'ar_ac_' . bin2hex(random_bytes(24));
         Database::execute('DELETE FROM oauth_authorization_codes WHERE expires_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY)');
         Database::execute(
@@ -478,6 +481,9 @@ final class OAuthService
     /** Record consent + connection and return the redirect URL (code or access_denied). */
     public static function decideConsent(array $user, array $validated, string $decision, string $ipHash): string
     {
+        if (($user['status'] ?? '') !== 'active') {
+            throw ApiException::forbidden('This ARION account is not available.', 'account_inactive');
+        }
         if (!in_array($decision, ['approve', 'deny'], true)) {
             throw ApiException::validation(['decision' => ['Decision must be approve or deny.']]);
         }

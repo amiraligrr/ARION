@@ -122,19 +122,147 @@ final class IdentityService
             $data['last_login_at'] = $user['last_login_at'] ?? null;
             $data['deletion_requested_at'] = $user['deletion_requested_at'] ?? null;
         }
+        if ($admin) {
+            $ban = self::banInfo($user);
+            $data['is_banned'] = $ban['banned'];
+            $data['ban_reason'] = $ban['reason'];
+            $data['ban_until'] = $ban['banned_until'];
+            $data['banned_at'] = $ban['banned_at'];
+            $data['ban_permanent'] = $ban['permanent'];
+        }
         return $data;
+    }
+
+    /** @return array{banned:bool,permanent:bool,banned_until:?string,banned_at:?string,reason:?string} */
+    public static function banInfo(array $user, bool $includeReason = true): array
+    {
+        $banned = ($user['status'] ?? '') === 'suspended';
+        $until = $banned && !empty($user['ban_until']) ? (string) $user['ban_until'] : null;
+        $info = [
+            'banned' => $banned,
+            'permanent' => $banned && $until === null,
+            'banned_until' => $until,
+            'banned_at' => $banned && !empty($user['banned_at']) ? (string) $user['banned_at'] : null,
+        ];
+        if ($includeReason) {
+            $info['reason'] = $banned ? (string) ($user['ban_reason'] ?? '') : null;
+        }
+        return $info;
+    }
+
+    /** Automatically lift a timed ban once its expiry has passed. */
+    private static function maybeExpireBan(array $user): array
+    {
+        if (($user['status'] ?? '') !== 'suspended' || empty($user['ban_until'])) {
+            return $user;
+        }
+        $until = strtotime((string) $user['ban_until'] . ' UTC');
+        if ($until !== false && $until <= time()) {
+            Database::execute(
+                'UPDATE arion_users SET status = "active", ban_reason = NULL, ban_until = NULL, banned_at = NULL, updated_at = UTC_TIMESTAMP() WHERE id = ?',
+                [$user['id']]
+            );
+            AuditService::log('system', null, 'user.ban_expired', 'arion_user', (string) $user['public_id'], ['username' => $user['username']]);
+            $user['status'] = 'active';
+            $user['ban_reason'] = null;
+            $user['ban_until'] = null;
+            $user['banned_at'] = null;
+            $user['updated_at'] = gmdate('Y-m-d H:i:s');
+        }
+        return $user;
     }
 
     public static function findById(int $id): ?array
     {
         $row = Database::fetch('SELECT * FROM arion_users WHERE id = ?', [$id]);
-        return $row ?: null;
+        return $row ? self::maybeExpireBan($row) : null;
     }
 
     public static function findByPublicId(string $publicId): ?array
     {
         $row = Database::fetch('SELECT * FROM arion_users WHERE public_id = ?', [$publicId]);
-        return $row ?: null;
+        return $row ? self::maybeExpireBan($row) : null;
+    }
+
+    public static function banException(array $user, ?string $banToken = null): ApiException
+    {
+        $details = [
+            'ban' => self::banInfo($user),
+            'support' => true,
+        ];
+        if ($banToken !== null) {
+            $details['ban_token'] = $banToken;
+        }
+        return new ApiException(403, 'account_banned', 'You are banned from using all applications covered by ARION.', $details);
+    }
+
+    public static function banToken(array $user): string
+    {
+        $payload = [
+            'uid' => (int) $user['id'],
+            'pub' => (string) $user['public_id'],
+            'exp' => time() + 86400,
+        ];
+        $body = rtrim(strtr(base64_encode(json_encode($payload, JSON_UNESCAPED_SLASHES)), '+/', '-_'), '=');
+        $sig = hash_hmac('sha256', $body, (string) Env::get('ARION_APP_KEY'));
+        return $body . '.' . $sig;
+    }
+
+    public static function verifyBanToken(string $token): ?array
+    {
+        $parts = explode('.', trim($token), 2);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            return null;
+        }
+        $expected = hash_hmac('sha256', $parts[0], (string) Env::get('ARION_APP_KEY'));
+        if (!hash_equals($expected, $parts[1])) {
+            return null;
+        }
+        $raw = base64_decode(strtr($parts[0], '-_', '+/') . str_repeat('=', (4 - strlen($parts[0]) % 4) % 4), true);
+        $payload = $raw !== false ? json_decode($raw, true) : null;
+        if (!is_array($payload) || (int) ($payload['exp'] ?? 0) < time()) {
+            return null;
+        }
+        $user = self::findById((int) ($payload['uid'] ?? 0));
+        if (!$user || (string) $user['public_id'] !== (string) ($payload['pub'] ?? '') || $user['status'] !== 'suspended') {
+            return null;
+        }
+        return $user;
+    }
+
+    /** Submit a support appeal for a banned user (works without an active session). */
+    public static function banAppeal(string $token, string $message, string $ipHash): array
+    {
+        $user = self::verifyBanToken($token);
+        if ($user === null) {
+            throw ApiException::forbidden('This ban appeal link is invalid or has expired. Sign in again to get a fresh link.', 'invalid_ban_token');
+        }
+        $message = trim($message);
+        if (mb_strlen($message) < 5) {
+            throw ApiException::validation(['message' => ['Please write a short message for support (at least 5 characters).']]);
+        }
+        if (mb_strlen($message) > 4000) {
+            throw ApiException::validation(['message' => ['Message must be at most 4000 characters.']]);
+        }
+        $existing = (int) Database::value(
+            "SELECT COUNT(*) FROM support_tickets WHERE user_id = ? AND status = 'open' AND subject LIKE 'Ban appeal%' AND created_at > (UTC_TIMESTAMP() - INTERVAL 1 DAY)",
+            [$user['id']]
+        );
+        if ($existing >= 3) {
+            throw ApiException::tooManyRequests(3600, 'You already submitted several ban appeals today. Support will review them as soon as possible.');
+        }
+        $ticket = SupportService::createTicket($user, [
+            'subject' => 'Ban appeal — @' . $user['username'],
+            'description' => $message,
+            'priority' => 'high',
+        ], null, $ipHash);
+        return ['submitted' => true, 'ticket_no' => $ticket['ticket_no']];
+    }
+
+    public static function findByPhone(string $phone): ?array
+    {
+        $row = Database::fetch('SELECT * FROM arion_users WHERE phone = ?', [$phone]);
+        return $row ? self::maybeExpireBan($row) : null;
     }
 
     public static function requireByPublicId(string $publicId): array
@@ -144,12 +272,6 @@ final class IdentityService
             throw ApiException::notFound('ARION account not found.', 'user_not_found');
         }
         return $row;
-    }
-
-    public static function findByPhone(string $phone): ?array
-    {
-        $row = Database::fetch('SELECT * FROM arion_users WHERE phone = ?', [$phone]);
-        return $row ?: null;
     }
 
     public static function requireById(int $id): array
@@ -211,6 +333,7 @@ final class IdentityService
         }
         $user = $row;
         unset($user['session_id'], $user['csrf_token'], $user['expires_at'], $user['revoked_at'], $user['session_created_at'], $user['user_agent']);
+        $user = self::maybeExpireBan($user);
         return [
             'user' => $user,
             'session' => [
@@ -535,6 +658,9 @@ final class IdentityService
             AuditService::log('user', $user ? (string) $user['id'] : null, 'auth.user_login_failed', 'arion_user', $user['public_id'] ?? null, [], $ipHash);
             throw ApiException::unauthorized('Invalid phone number or password.', 'invalid_credentials');
         }
+        if ($user['status'] === 'suspended') {
+            throw self::banException($user, self::banToken($user));
+        }
         if ($user['status'] !== 'active') {
             throw new ApiException(403, 'account_inactive', 'This ARION account is not active. Please contact support.');
         }
@@ -565,6 +691,12 @@ final class IdentityService
         $user = self::findByPhone($phone);
         if (!$user) {
             throw ApiException::notFound('ARION account not found.', 'user_not_found');
+        }
+        if ($user['status'] === 'suspended') {
+            throw self::banException($user, self::banToken($user));
+        }
+        if ($user['status'] !== 'active') {
+            throw new ApiException(403, 'account_inactive', 'This ARION account is not active. Please contact support.');
         }
         Database::execute('UPDATE arion_users SET password_hash = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?', [password_hash($password, PASSWORD_ARGON2ID), $user['id']]);
         Database::execute('UPDATE phone_verifications SET verification_token_hash = NULL WHERE id = ?', [$verification['id']]);
@@ -890,17 +1022,68 @@ final class IdentityService
         return $data;
     }
 
-    public static function setStatus(array $user, string $status, int $ownerId, string $ipHash): array
+    /**
+     * Activate or ban an account. A ban stores a reason and optional expiry (ban_days / ban_until),
+     * revokes sessions, tokens, connections and linked installations so covered apps stop working.
+     */
+    public static function setStatus(array $user, string $status, int $ownerId, string $ipHash, array $ban = []): array
     {
         if (!in_array($status, ['active', 'suspended'], true)) {
             throw ApiException::validation(['status' => ['Status must be active or suspended.']]);
         }
-        Database::execute('UPDATE arion_users SET status = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?', [$status, $user['id']]);
         if ($status === 'suspended') {
-            self::revokeAllSessions((int) $user['id']);
-            OAuthService::revokeAllForUser((int) $user['id']);
+            $reason = isset($ban['ban_reason']) && is_string($ban['ban_reason']) ? trim($ban['ban_reason']) : '';
+            if ($reason === '') {
+                $reason = 'Account suspended by ARION administration.';
+            }
+            if (mb_strlen($reason) > 500) {
+                throw ApiException::validation(['ban_reason' => ['Ban reason must be at most 500 characters.']]);
+            }
+            $until = null;
+            $daysRaw = $ban['ban_days'] ?? null;
+            if ($daysRaw !== null && $daysRaw !== '' && $daysRaw !== 0 && $daysRaw !== '0') {
+                $days = filter_var($daysRaw, FILTER_VALIDATE_INT);
+                if ($days === false || $days < 1 || $days > 3650) {
+                    throw ApiException::validation(['ban_days' => ['Temporary ban length must be between 1 and 3650 days.']]);
+                }
+                $until = gmdate('Y-m-d H:i:s', time() + $days * 86400);
+            } elseif (!empty($ban['ban_until']) && is_string($ban['ban_until'])) {
+                try {
+                    $dt = new \DateTimeImmutable($ban['ban_until'], new \DateTimeZone('UTC'));
+                } catch (\Throwable) {
+                    throw ApiException::validation(['ban_until' => ['ban_until must be a valid date and time.']]);
+                }
+                if ($dt->getTimestamp() <= time()) {
+                    throw ApiException::validation(['ban_until' => ['Ban expiry must be in the future.']]);
+                }
+                $until = $dt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+            }
+            Database::execute(
+                'UPDATE arion_users SET status = ?, ban_reason = ?, ban_until = ?, banned_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = ?',
+                [$status, $reason, $until, $user['id']]
+            );
+            $userId = (int) $user['id'];
+            self::revokeAllSessions($userId);
+            OAuthService::revokeAllForUser($userId);
+            Database::execute('UPDATE installations SET arion_user_id = NULL, updated_at = UTC_TIMESTAMP() WHERE arion_user_id = ?', [$userId]);
+            Database::execute(
+                'UPDATE user_app_connections SET status = "disconnected", disconnected_at = UTC_TIMESTAMP(), installation_id = NULL WHERE user_id = ? AND status = "connected"',
+                [$userId]
+            );
+            Database::execute('UPDATE user_consents SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [$userId]);
+            AuditService::owner($ownerId, 'user.banned', 'arion_user', $user['public_id'], [
+                'username' => $user['username'],
+                'ban_reason' => $reason,
+                'ban_until' => $until,
+                'permanent' => $until === null,
+            ], $ipHash);
+        } else {
+            Database::execute(
+                'UPDATE arion_users SET status = "active", ban_reason = NULL, ban_until = NULL, banned_at = NULL, updated_at = UTC_TIMESTAMP() WHERE id = ?',
+                [$user['id']]
+            );
+            AuditService::owner($ownerId, 'user.activated', 'arion_user', $user['public_id'], ['username' => $user['username']], $ipHash);
         }
-        AuditService::owner($ownerId, $status === 'active' ? 'user.activated' : 'user.suspended', 'arion_user', $user['public_id'], ['username' => $user['username']], $ipHash);
         return self::serialize(self::requireById((int) $user['id']), false, true);
     }
 

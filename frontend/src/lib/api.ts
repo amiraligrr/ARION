@@ -1,4 +1,5 @@
 import type { ApiEnvelope } from "./types";
+import { storeBanNotice } from "./ban";
 
 export class ApiError extends Error {
   status: number;
@@ -130,6 +131,12 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       errObj?.details ?? {},
       requestId,
     );
+    if (error.code === "account_banned" && typeof window !== "undefined") {
+      storeBanNotice(error.details);
+      if (!window.location.pathname.startsWith("/account/banned")) {
+        window.location.assign("/account/banned/");
+      }
+    }
     const ownerPath = !path.startsWith("/auth/login") && !path.startsWith("/auth/me") && !isUserScopedPath(path) && !path.startsWith("/oauth/");
     if (response.status === 401 && !options.skipAuthEvent && ownerPath) {
       if (typeof window !== "undefined") {

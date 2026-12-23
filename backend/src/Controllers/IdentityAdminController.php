@@ -80,7 +80,15 @@ final class IdentityAdminController extends Controller
         }
         $updated = $user;
         if ($hasStatus) {
-            $updated = IdentityService::setStatus($user, (string) $body['status'], $this->ownerId($req), $req->ipHash());
+            $ban = [];
+            if ((string) ($body['status'] ?? '') === 'suspended') {
+                $ban = [
+                    'ban_reason' => $body['ban_reason'] ?? null,
+                    'ban_days' => $body['ban_days'] ?? null,
+                    'ban_until' => $body['ban_until'] ?? null,
+                ];
+            }
+            $updated = IdentityService::setStatus($user, (string) $body['status'], $this->ownerId($req), $req->ipHash(), $ban);
         }
         if ($hasRole) {
             $updated = IdentityService::setRole($updated, (string) $body['role'], $this->ownerId($req), $req->ipHash());

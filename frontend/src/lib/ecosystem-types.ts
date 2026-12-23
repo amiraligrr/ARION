@@ -20,6 +20,11 @@ export interface ArionUser {
   points_balance: number;
   role?: "user" | "admin";
   is_admin?: boolean;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  ban_until?: string | null;
+  banned_at?: string | null;
+  ban_permanent?: boolean;
   created_at: string;
   phone?: string;
   privacy?: ArionPrivacy;

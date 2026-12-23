@@ -1696,6 +1696,32 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  '/account/ban-appeal':
+    post:
+      tags: [ARION Accounts]
+      operationId: post_account_ban_appeal
+      summary: "Submit a support appeal from the banned-account page (token from a banned login response)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ban_token, message]
+              properties:
+                ban_token: { type: string, description: Short-lived token returned with `account_banned` login errors }
+                message: { type: string, maxLength: 4000 }
+      responses:
+        '201':
+          description: Appeal ticket created (`ticket_no`)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   '/account/password/reset':
     post:
       tags: [ARION Accounts]

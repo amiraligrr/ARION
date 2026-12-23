@@ -89,6 +89,9 @@ final class Middleware
                 throw ApiException::unauthorized('ARION account authentication required.', 'unauthenticated');
             }
             if (!in_array($auth['user']['status'], ['active'], true)) {
+                if ($auth['user']['status'] === 'suspended') {
+                    throw \Arion\Services\IdentityService::banException($auth['user']);
+                }
                 throw ApiException::forbidden('This ARION account is not active.', 'account_inactive');
             }
             $req->user = $auth['user'];
@@ -123,6 +126,9 @@ final class Middleware
                     throw new ApiException(401, 'invalid_token', 'The access token is invalid, expired or revoked.');
                 }
                 if ($ctx['user']['status'] !== 'active') {
+                    if ($ctx['user']['status'] === 'suspended') {
+                        throw \Arion\Services\IdentityService::banException($ctx['user']);
+                    }
                     throw ApiException::forbidden('This ARION account is not active.', 'account_inactive');
                 }
                 $req->user = $ctx['user'];

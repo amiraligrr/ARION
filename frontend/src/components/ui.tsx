@@ -446,19 +446,19 @@ export function StatCard({
     muted: "from-white/10 to-white/5 text-muted border-line",
   };
   return (
-    <div className="panel stat-card group relative overflow-hidden p-4 transition duration-300 hover:border-linestrong sm:p-5">
+    <div className="panel stat-card group relative overflow-hidden p-4 transition duration-300 hover:border-linestrong sm:p-5" data-tone={tone}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium leading-5 text-muted" title={label}>{label}</p>
+          <p className="truncate text-xs font-medium leading-5 text-muted" title={label} data-stat-label>{label}</p>
           {loading ? (
             <div className="skeleton mt-2.5 h-8 w-24" />
           ) : (
-            <div className="tnum mt-2 truncate text-[1.7rem] font-bold leading-none tracking-tight text-fg">{value}</div>
+            <div className="tnum mt-2 truncate text-[1.7rem] font-bold leading-none tracking-tight text-fg" data-stat-value>{value}</div>
           )}
-          {hint ? <div className="mt-2.5 truncate text-[0.7rem] leading-5 text-faint">{hint}</div> : null}
+          {hint ? <div className="mt-2.5 truncate text-[0.7rem] leading-5 text-faint" data-stat-hint>{hint}</div> : null}
         </div>
         {Icon ? (
-          <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br", iconStyles[tone])}>
+          <div data-stat-icon data-tone={tone} className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br", iconStyles[tone])}>
             <Icon size={18} />
           </div>
         ) : null}
