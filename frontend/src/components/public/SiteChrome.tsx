@@ -54,33 +54,39 @@ export function PublicHeader() {
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-line/70">
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-4 py-8 text-center sm:px-6">
-        <div className="ds-glass-soft relative inline-flex flex-col items-center gap-1.5 overflow-hidden rounded-[26px] px-5 py-4 sm:px-7">
-          <span className="pointer-events-none absolute inset-x-8 -top-10 h-20 rounded-full bg-accent/20 blur-2xl" aria-hidden="true" />
-          <div className="relative flex items-center gap-2.5" dir="ltr">
-            <ArionMark size={27} className="shrink-0 drop-shadow-[0_0_12px_rgba(139,92,246,0.55)]" />
-            <span className="text-[0.88rem] font-extrabold tracking-wide text-fg">Powered by ARION</span>
+    <footer className="relative overflow-hidden border-t border-line/70">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/50 to-transparent" aria-hidden="true" />
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-5 px-4 py-10 text-center sm:px-6">
+        <div className="ds-glass-strong relative inline-flex flex-col items-center overflow-hidden rounded-[28px] px-6 py-5 sm:px-9">
+          <span className="pointer-events-none absolute inset-x-10 -top-16 h-28 rounded-full bg-accent/25 blur-3xl" aria-hidden="true" />
+          <div className="relative flex items-center gap-3" dir="ltr">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] shadow-[0_0_24px_-8px_rgba(139,92,246,0.8)]">
+              <ArionMark size={30} />
+            </span>
+            <div className="text-start">
+              <div className="text-[0.94rem] font-extrabold tracking-wide text-fg">Powered by ARION</div>
+              <div className="mt-0.5 max-w-[310px] text-[0.68rem] font-medium leading-5 text-muted sm:max-w-none sm:whitespace-nowrap">
+                ARION (Amiraligrr Resource &amp; Intelligence Operations Network)
+              </div>
+            </div>
           </div>
-          <span className="relative max-w-[330px] text-[0.7rem] font-medium leading-5 text-muted" dir="ltr">
-            ARION (Amiraligrr Resource &amp; Intelligence Operations Network)
-          </span>
         </div>
-        <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
-          <p className="text-[0.84rem] leading-6 text-muted" dir="ltr">
+        <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:gap-5">
+          <p className="text-[0.85rem] leading-6 text-muted" dir="ltr">
             founded by <strong className="font-extrabold text-fg">Amiraligrr</strong> for everyone , everywhere
           </p>
+          <span className="hidden h-4 w-px bg-line sm:inline-block" aria-hidden="true" />
           <a
             href="https://github.com/amiraligrr"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-[0.78rem] font-medium text-muted transition hover:text-fg"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-white/[0.03] px-3 py-1.5 text-[0.74rem] font-medium text-muted transition hover:border-accent/40 hover:text-fg"
             dir="ltr"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 .3C5.4.3.1 5.7.1 12.3c0 5.3 3.4 9.8 8.2 11.4.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.8-1.6 8.2-6.1 8.2-11.4C23.9 5.7 18.6.3 12 .3Z" />
             </svg>
-            <span>https://github.com/amiraligrr</span>
+            <span>github.com/amiraligrr</span>
           </a>
         </div>
       </div>

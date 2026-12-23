@@ -2211,3 +2211,32 @@ body {
   pointer-events: none;
   background: linear-gradient(to top, color-mix(in srgb, var(--bg) 88%, transparent) 34%, transparent 100%);
 }
+
+
+/* Landing page refinements */
+.user-skin .landing-preview {
+  animation: landing-float 7s ease-in-out infinite;
+}
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.user-skin .landing-faq summary {
+  outline: none;
+}
+.user-skin .landing-faq summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+.user-skin .landing-faq[open] .landing-faq-chevron {
+  transform: rotate(180deg);
+}
+.user-skin .landing-faq[open] {
+  border-color: var(--accent-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .user-skin .landing-preview {
+    animation: none !important;
+  }
+}
