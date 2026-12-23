@@ -11,6 +11,19 @@ import { useToast } from "@/components/providers";
 import { formatDateTime, formatDuration, formatNumber, formatRelative } from "@/lib/utils";
 import { ConfirmDialog, EmptyState, ErrorBlock, LoadingBlock, PageHeader } from "@/components/ui";
 
+const CATEGORY_LABEL: Record<string, { en: string; fa: string }> = {
+  game: { en: "Game", fa: "بازی" },
+  utility: { en: "Utility", fa: "ابزار" },
+  productivity: { en: "Productivity", fa: "بهره‌وری" },
+  lifestyle: { en: "Lifestyle", fa: "سبک زندگی" },
+  education: { en: "Education", fa: "آموزشی" },
+  finance: { en: "Finance", fa: "مالی" },
+  health: { en: "Health", fa: "سلامت" },
+  social: { en: "Social", fa: "اجتماعی" },
+  entertainment: { en: "Entertainment", fa: "سرگرمی" },
+  other: { en: "App", fa: "اپلیکیشن" },
+};
+
 const FA_PERMS: Record<string, string> = {
   openid: "ورود امن با ARION",
   profile: "پروفایل پایه (نام، نام کاربری، تصویر)",
@@ -73,7 +86,7 @@ export default function PortalAppsPage() {
             <div className="flex items-start gap-3.5">
               <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-line bg-accent/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={app.icon_url} alt={app.name} className="h-full w-full object-cover" />
+                <img src={app.icon_url} alt={app.name} loading="lazy" className="h-full w-full object-cover" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
@@ -82,7 +95,7 @@ export default function PortalAppsPage() {
                 </div>
                 <div className="mt-1 truncate font-mono text-[0.65rem] text-faint">{app.package_name}</div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-muted">
-                  {app.category ? <span>{app.category}</span> : null}
+                  {app.category ? <span>{CATEGORY_LABEL[app.category] ? tx(CATEGORY_LABEL[app.category].en, CATEGORY_LABEL[app.category].fa) : app.category}</span> : null}
                   {app.current_version ? <span>v{app.current_version}</span> : null}
                   {app.last_activity_at ? (
                     <span className="inline-flex items-center gap-1"><Clock3 size={11} /> {formatRelative(app.last_activity_at, lang)}</span>

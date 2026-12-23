@@ -6,7 +6,10 @@ Every Android application connected to ARION must include the following exact wo
 
 ```text
 Powered by ARION
+ARION (Amiraligrr Resource & Intelligence Operations Network)
 ```
+
+The expanded acronym **`ARION (Amiraligrr Resource & Intelligence Operations Network)`** must be displayed alongside the attribution (full branding view, intro, footer/About).
 
 - It must always remain reachable in the application's **About / information / Settings** screen.
 - A compact footer on the main screen is optional and controlled per application.
@@ -27,8 +30,8 @@ Package: `com.amiraligrr.arion.branding.ARIONBrandingView` (in `arion-sdk`).
 
 | Variant | Content | Use |
 | --- | --- | --- |
-| `full` (`Variant.FULL`) | Logo mark + “Powered by ARION” + ARION wordmark | About / information / Settings screen (required, always reachable) |
-| `compact` (`Variant.COMPACT`) | Small logo + “Powered by ARION” | Optional footer on main screen |
+| `full` (`Variant.FULL`) | Logo mark + “Powered by ARION” + ARION wordmark + full acronym expansion | About / information / Settings screen (required, always reachable) |
+| `compact` (`Variant.COMPACT`) | Small logo + “Powered by ARION” + full acronym expansion | Optional footer on main screen |
 | `logo` (`Variant.LOGO`) | Logo mark only | Compact placements; pair with attribution in About |
 
 | Theme | Behavior |
@@ -67,9 +70,11 @@ Public properties/methods: `variant`, `brandingTheme`, `applyRemoteConfig()` (al
 `ArionBranding` exposes compile-time constants used by the view (and asserted by SDK unit tests):
 
 ```kotlin
-ArionBranding.POWERED_BY      // "Powered by ARION"
-ArionBranding.COMPACT_LINE    // "Powered by ARION"
+ArionBranding.POWERED_BY       // "Powered by ARION"
+ArionBranding.COMPACT_LINE     // "Powered by ARION"
 ArionBranding.FULL_ATTRIBUTION // "Powered by ARION"
+ArionBranding.FULL_NAME        // "Amiraligrr Resource & Intelligence Operations Network"
+ArionBranding.EXPANDED         // "ARION (Amiraligrr Resource & Intelligence Operations Network)"
 ```
 
 The same string is defined in `res/values/strings.xml` (`arion_powered_by`).
@@ -100,8 +105,8 @@ Defaults for new applications come from **Settings → Branding**. The Android S
 
 ## Checklist for host applications
 
-- [ ] `Powered by ARION` visible on the app loading intro.
-- [ ] Full `ARIONBrandingView` on About / Settings screen with exact wording.
+- [ ] `Powered by ARION` and `ARION (Amiraligrr Resource & Intelligence Operations Network)` visible on the app loading intro.
+- [ ] Full `ARIONBrandingView` on About / Settings screen with exact wording and expansion.
 - [ ] Theme variant suits the screen (auto is recommended).
 - [ ] Optional compact footer only if `branding.show_compact_footer` is true.
 - [ ] Attribution text not translated, abbreviated, capitalized differently, or split with altered punctuation/spacing.

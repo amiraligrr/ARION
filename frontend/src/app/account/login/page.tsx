@@ -8,6 +8,7 @@ import { api, ApiError, setUserCsrfToken } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AccountShell } from "@/components/account/AccountShell";
 import type { ArionUser } from "@/lib/ecosystem-types";
+import { normalizeDigits } from "@/lib/utils";
 
 function safeReturn(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/portal/";
@@ -48,7 +49,8 @@ function LoginContent() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!phone.trim() || !password) {
+    const cleanPhone = normalizeDigits(phone).trim();
+    if (!cleanPhone || !password) {
       setError(tx("Enter your phone number and password.", "شماره تلفن و رمز عبور را وارد کنید."));
       return;
     }
@@ -56,7 +58,7 @@ function LoginContent() {
     try {
       const res = await api<{ user: ArionUser; csrf_token: string }>("/account/login", {
         method: "POST",
-        body: { phone: phone.trim(), password },
+        body: { phone: cleanPhone, password },
         skipAuthEvent: true,
       });
       setUserCsrfToken(res.data.csrf_token);
@@ -111,7 +113,7 @@ function LoginContent() {
             className="input text-start"
             placeholder="0912 123 4567"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => { setPhone(normalizeDigits(e.target.value)); setError(null); }}
             required
           />
         </div>
@@ -131,7 +133,7 @@ function LoginContent() {
               className="input pe-11"
               placeholder="••••••••"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); setError(null); }}
               required
             />
             <button

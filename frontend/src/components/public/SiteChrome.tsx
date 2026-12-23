@@ -81,9 +81,32 @@ export function PublicFooter() {
         </nav>
       </div>
       <div className="border-t border-line/60">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-1.5 px-4 py-4 text-[0.64rem] text-faint sm:flex-row sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-center text-[0.64rem] text-faint sm:flex-row sm:px-6 sm:text-start">
           <span>© {new Date().getFullYear()} ARION</span>
-          <span dir="ltr">Powered by ARION</span>
+          <div className="flex flex-col items-center gap-1 sm:items-end" dir="ltr">
+            <span>Powered by ARION</span>
+            <span className="max-w-[290px] leading-4 sm:max-w-none">
+              ARION (Amiraligrr Resource &amp; Intelligence Operations Network)
+            </span>
+          </div>
+        </div>
+        <div className="border-t border-line/50">
+          <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-3.5 text-center sm:flex-row sm:px-6 sm:text-start" dir="ltr">
+            <p className="text-[0.82rem] font-medium leading-6 text-muted">
+              founded by <strong className="font-extrabold text-fg">Amiraligrr</strong> for everyone , everywhere
+            </p>
+            <a
+              href="https://github.com/amiraligrr"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-[0.76rem] font-medium text-muted transition hover:text-fg"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .3C5.4.3.1 5.7.1 12.3c0 5.3 3.4 9.8 8.2 11.4.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.8-1.6 8.2-6.1 8.2-11.4C23.9 5.7 18.6.3 12 .3Z" />
+              </svg>
+              <span>https://github.com/amiraligrr</span>
+            </a>
+          </div>
         </div>
       </div>
     </footer>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, Coins, Crown, Flame, Lock, Medal, Rocket, Shield, Sparkles, Star, Target, Trophy } from "lucide-react";
+import { Award, CheckCircle2, Coins, Crown, Flame, Lock, Medal, Rocket, Search, Shield, Sparkles, Star, Target, Trophy, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useApi } from "@/lib/hooks";
 import type { AchievementItem } from "@/lib/ecosystem-types";
@@ -32,14 +32,17 @@ export default function PortalAchievementsPage() {
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
   const ach = useApi<{ items: AchievementItem[]; unlocked: number; total: number }>("/me/achievements");
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const data = ach.data;
   const items = useMemo(() => {
     const list = data?.items ?? [];
-    if (filter === "unlocked") return list.filter((a) => a.unlocked);
-    if (filter === "locked") return list.filter((a) => !a.unlocked);
-    return list;
-  }, [data, filter]);
+    const filtered = filter === "unlocked" ? list.filter((a) => a.unlocked) : filter === "locked" ? list.filter((a) => !a.unlocked) : list;
+    const q = query.trim().toLowerCase();
+    if (!q) return filtered;
+    return filtered.filter((a) => `${a.name} ${a.description} ${a.app_name ?? ""} ${a.code}`.toLowerCase().includes(q));
+  }, [data, filter, query]);
   const pct = data && data.total > 0 ? Math.round((data.unlocked / data.total) * 100) : 0;
+  const unlockedPoints = useMemo(() => (data?.items ?? []).filter((a) => a.unlocked).reduce((sum, a) => sum + (a.points || 0), 0), [data]);
 
   return (
     <div>
@@ -90,16 +93,57 @@ export default function PortalAchievementsPage() {
             <div className="mt-1.5 text-end text-[0.65rem] text-faint">{formatNumber(pct, lang)}%</div>
           </div>
 
+          <div className="ds-glass flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-faint" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tx("Search achievements or apps…", "جستجوی دستاورد یا اپ…")}
+                className="input ps-9! pe-9!"
+                aria-label={tx("Search achievements", "جستجوی دستاوردها")}
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="absolute end-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-faint transition hover:text-fg"
+                  aria-label={tx("Clear search", "پاک کردن جستجو")}
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[0.68rem] text-muted">
+              <span className="ds-chip">
+                <Coins size={11} className="text-amber-300" />
+                {tx("Unlocked points", "امتیاز دستاوردها")}: <span className="tnum font-semibold text-fg">{formatNumber(unlockedPoints, lang)}</span>
+              </span>
+              <span className="ds-chip">
+                {formatNumber(items.length, lang)} {tx("shown", "نمایش")}
+              </span>
+            </div>
+          </div>
+
           {items.length === 0 ? (
             <div className="ds-glass">
               <EmptyState
                 icon={Trophy}
-                title={data.total === 0 ? tx("No achievements configured yet", "هنوز دستاوردی تعریف نشده") : tx("Nothing in this filter", "موردی در این فیلتر نیست")}
+                title={
+                  data.total === 0
+                    ? tx("No achievements configured yet", "هنوز دستاوردی تعریف نشده")
+                    : query.trim()
+                      ? tx("No matching achievements", "دستاوردی با این جستجو پیدا نشد")
+                      : tx("Nothing in this filter", "موردی در این فیلتر نیست")
+                }
                 description={
                   data.total === 0
                     ? tx("The ARION team will publish achievements for connected apps soon. Use a connected app to start earning points.", "به‌زودی دستاوردهای اپ‌های متصل منتشر می‌شوند. برای شروع امتیازگیری از یک اپ متصل استفاده کنید.")
-                    : tx("Try a different filter or keep using your connected apps.", "فیلتر دیگری را امتحان کنید یا به استفاده از اپ‌های متصل ادامه دهید.")
+                    : query.trim()
+                      ? tx("Try a different word or clear the search.", "کلمه دیگری امتحان کنید یا جستجو را پاک کنید.")
+                      : tx("Try a different filter or keep using your connected apps.", "فیلتر دیگری را امتحان کنید یا به استفاده از اپ‌های متصل ادامه دهید.")
                 }
+                action={query.trim() ? <button type="button" onClick={() => setQuery("")} className="btn btn-secondary btn-sm gap-1.5"><X size={13} /> {tx("Clear search", "پاک کردن جستجو")}</button> : undefined}
               />
             </div>
           ) : (

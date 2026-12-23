@@ -256,6 +256,7 @@ function SettingsContent() {
                 </div>
                 <div className="rounded-xl border border-linestrong bg-accent/[0.06] px-4 py-3 text-[0.72rem] leading-6 text-muted" dir="ltr">
                   <div className="font-semibold text-fg">Powered by ARION</div>
+                  <div className="text-[0.66rem] leading-5 text-muted">ARION (Amiraligrr Resource &amp; Intelligence Operations Network)</div>
                 </div>
                 {saveButton("branding", ["default_variant", "theme", "show_on_about", "show_compact_footer"])}
               </div>

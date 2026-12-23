@@ -1,6 +1,6 @@
 # ARION Branding System
 
-Official visual identity for **ARION — Powered by ARION**.
+Official visual identity for **ARION — Amiraligrr Resource & Intelligence Operations Network**.
 
 ## Mandatory attribution
 
@@ -8,12 +8,13 @@ Every Android application connected to ARION must include the following exact te
 
 ```text
 Powered by ARION
+ARION (Amiraligrr Resource & Intelligence Operations Network)
 ```
 
 Availability:
 
-- Full branding component (`ARIONBrandingView` variant `FULL`): logo + `Powered by ARION`. Use on About / Settings / App information screens.
-- Compact branding component (`COMPACT`): compact `Powered by ARION` attribution. Suitable for footers.
+- Full branding component (`ARIONBrandingView` variant `FULL`): logo + `Powered by ARION` + ARION wordmark + `Amiraligrr Resource & Intelligence Operations Network` expansion. Use on About / Settings / App information screens.
+- Compact branding component (`COMPACT`): compact `Powered by ARION` + full expansion attribution. Suitable for footers.
 - Logo-only component (`LOGO`): ARION mark only. Pair it with `Powered by ARION` in the About screen.
 - Dark and light variants (`app:arionBrandingTheme="dark|light|auto"`).
 - Optional compact footer on a main screen is opt-in per application via Remote Config (`branding.show_compact_footer`).
@@ -54,6 +55,7 @@ Availability:
 ## Product identity
 
 - Product name: **ARION**
+- Expanded acronym: **Amiraligrr Resource & Intelligence Operations Network**
 - Attribution: **Powered by ARION**
 - Creator / owner: **Amiraligrr** — https://github.com/amiraligrr
 

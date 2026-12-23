@@ -57,9 +57,10 @@ export function AccountShell({
             <div className="mt-5 sm:mt-6">{children}</div>
           </div>
 
-          <p className="mt-5 text-center text-[0.64rem] font-medium tracking-wide text-faint" dir="ltr">
-            Powered by ARION
-          </p>
+          <div className="mt-5 flex flex-col items-center gap-1 text-center text-[0.64rem] font-medium tracking-wide text-faint" dir="ltr">
+            <span>Powered by ARION</span>
+            <span>ARION (Amiraligrr Resource &amp; Intelligence Operations Network)</span>
+          </div>
         </div>
       </main>
     </div>

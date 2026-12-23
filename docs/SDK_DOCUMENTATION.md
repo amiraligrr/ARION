@@ -296,9 +296,9 @@ If the app already has its own server, admin panel or sub-admin, keep those logs
 
 - **Only** the public client key (`arion_pk_…`), App ID and public OAuth client_id are embedded. Owner credentials, cookies/CSRF, admin tokens, DB secrets and OAuth client secrets never appear in app source/resources/BuildConfig/logs/APK/exports.
 - Keep `AppFactoryApp` (`ARION.initialize` once with `autoTrackAppOpen = true`, `autoTrackSessions = true`), `MainActivity` (AppIntro, theme persistence, `ARIONIdentity.handleRedirect` in `onCreate`/`onNewIntent`), exact manifest intent-filter `arion-<package>://oauth/callback` + `singleTask`.
-- Keep `ArionAccountCard` (Login with ARION, avatar/name/points, admin badge + owner link only for `isAdmin`, portal link, logout, official `ARIONBrandingView`), `ArionSupportCard`, `ArionMaintenanceNotice`, optional `ArionAdSlot("home_native")`, `ArionCloudSync`, `ArionBrand` and Lucky Glass / Aurora Violet-Cyan theme files.
+- Keep `ArionAccountCard` (Login with ARION, avatar/name/points, admin badge + owner link only for `isAdmin`, portal link, logout, official `ARIONBrandingView` with full expansion), `ArionSupportCard`, `ArionMaintenanceNotice`, required `ArionAdSlot("home_native")` on the home surface, `ArionCloudSync`, `ArionBrand` and Lucky Glass / Aurora Violet-Cyan theme files.
 - Track screens/actions (`ARION.screen`/`ARION.track`) and record key actions as `app_action` records (`action` required indexed ≤64, `target` optional ≤120, `metadata` optional JSON) inside `runCatching`.
-- Branding app UI/footer attribution is **only** exact `Powered by ARION`; no founder/company/made-by/made-with/AppFactory extra lines.
+- Branding app UI/footer attribution is **only** exact `Powered by ARION` plus `ARION (Amiraligrr Resource & Intelligence Operations Network)`; no other founder/company/made-by/made-with/AppFactory extra lines.
 - App works offline and without an ARION account; Remote Config/Ads/Sync failures are silent/non-blocking; Tapsell placements remain Tapsell-only.
 - AppFactory auto-registers/reuses one ARION app per package, ensures OAuth redirect URI, required modules (`analytics, records, remote_config, branding, error_reports, cloud_sync`), `app_action` schema, injects only the public key into BuildConfig, and exports `ARION_INTEGRATION.md` + `metadata.json` without keys/secrets.
 
@@ -316,9 +316,10 @@ Variants: `FULL`, `COMPACT`, `LOGO`; themes: `AUTO`, `DARK`, `LIGHT`. Exact mand
 
 ```text
 Powered by ARION
+ARION (Amiraligrr Resource & Intelligence Operations Network)
 ```
 
-The attribution is exact and mandatory — never translate, shorten or rewrite it. App UI/footer must contain only `Powered by ARION` as attribution (no founder/company/made-by/AppFactory lines). Keep the `FULL` variant reachable in About/Settings.
+The attribution and the expanded acronym are exact and mandatory — never translate, shorten or rewrite them. App UI/footer must contain only `Powered by ARION` and `ARION (Amiraligrr Resource & Intelligence Operations Network)` as attribution (no other founder/company/made-by/AppFactory lines). Keep the `FULL` variant reachable in About/Settings; it includes the full expansion.
 
 ## 5. Reliability & privacy
 

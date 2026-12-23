@@ -34,14 +34,36 @@ export default function AccountBannedPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ticketNo, setTicketNo] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     setNotice(loadBanNotice());
     setLoaded(true);
   }, []);
 
+  useEffect(() => {
+    if (!notice || notice.permanent || !notice.banned_until) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [notice]);
+
   const bannedUntilText = notice?.permanent ? null : formatBanDate(notice?.banned_until ?? null, lang);
   const bannedAtText = formatBanDate(notice?.banned_at ?? null, lang);
+  const untilDate = notice && !notice.permanent ? parseServerDate(notice.banned_until) : null;
+  const remainingMs = untilDate ? Math.max(0, untilDate.getTime() - now) : 0;
+  const remainingLabel = (() => {
+    if (!notice || notice.permanent || !untilDate) return null;
+    if (remainingMs <= 0) return tx("This ban is about to be lifted.", "این مسدودیت به‌زودی برداشته می‌شود.");
+    const days = Math.floor(remainingMs / 86_400_000);
+    const hours = Math.floor((remainingMs % 86_400_000) / 3_600_000);
+    const minutes = Math.max(1, Math.floor((remainingMs % 3_600_000) / 60_000));
+    const nf = new Intl.NumberFormat(lang === "fa" ? "fa-IR" : "en-US");
+    const parts: string[] = [];
+    if (days > 0) parts.push(tx(`${nf.format(days)} day(s)`, `${nf.format(days)} روز`));
+    if (hours > 0) parts.push(tx(`${nf.format(hours)} hour(s)`, `${nf.format(hours)} ساعت`));
+    if (days === 0) parts.push(tx(`${nf.format(minutes)} minute(s)`, `${nf.format(minutes)} دقیقه`));
+    return tx(`Remaining: ${parts.join(" and ")}`, `باقی‌مانده: ${parts.join(" و ")}`);
+  })();
 
   const submitAppeal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,7 +123,7 @@ export default function AccountBannedPage() {
               <ShieldAlert size={14} />
               {tx("Ban reason", "دلیل مسدودیت")}
             </div>
-            <p className="mt-2 whitespace-pre-wrap text-sm font-medium leading-7 text-fg" dir="auto">
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm font-medium leading-7 text-fg" dir="auto">
               {notice?.reason || tx("Your account was blocked by ARION administration.", "حساب شما توسط مدیریت ARION مسدود شده است.")}
             </p>
           </div>
@@ -118,6 +140,7 @@ export default function AccountBannedPage() {
                       ? tx(`Banned until ${bannedUntilText}`, `مسدود تا ${bannedUntilText}`)
                       : tx("Timed ban", "مسدودیت زمان‌دار")}
                 </div>
+                {remainingLabel ? <div className="mt-1 text-[0.66rem] leading-5 text-muted">{remainingLabel}</div> : null}
               </div>
             </div>
             <div className="ds-glass-soft flex items-start gap-2.5 p-3">

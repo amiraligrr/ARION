@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Database, Plus, Rocket, Search, Smartphone, Users, Zap } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Database, Plus, Rocket, RotateCcw, Search, Smartphone, Users, Zap } from "lucide-react";
 import { cn, formatNumber, formatRelative } from "@/lib/utils";
 import { useApi, useDebounced } from "@/lib/hooks";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Application } from "@/lib/types";
+import { api } from "@/lib/api";
+import { useToast } from "@/components/providers";
 import { AppShell } from "@/components/shell/AppShell";
-import { Badge, Button, EmptyState, ErrorBlock, PageHeader, StatusBadge } from "@/components/ui";
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorBlock, PageHeader, StatusBadge } from "@/components/ui";
 
 interface AppsResponse {
   items: Application[];
@@ -17,8 +19,11 @@ interface AppsResponse {
 
 export default function AppsPage() {
   const { t, lang } = useI18n();
+  const toast = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [resetTarget, setResetTarget] = useState<Application | null>(null);
+  const [resetting, setResetting] = useState(false);
   const debounced = useDebounced(search, 300);
   const apps = useApi<AppsResponse>("/apps", { search: debounced, status });
   const data = apps.data;
@@ -44,6 +49,27 @@ export default function AppsPage() {
     { label: t("apps.summaryConnected"), value: summary?.connected ?? 0, icon: Zap, tone: "text-cyan" },
     { label: t("apps.summaryDisabled"), value: summary?.disabled ?? 0, icon: AlertTriangle, tone: "text-muted" },
   ];
+
+  const resetTestData = async () => {
+    if (!resetTarget) return;
+    setResetting(true);
+    try {
+      const res = await api<{ deleted: Record<string, number> }>(`/apps/${resetTarget.app_id}/purge`, {
+        method: "POST",
+        body: { scopes: ["test_data"], confirm: resetTarget.package_name },
+      });
+      const count = Object.entries(res.data.deleted)
+        .filter(([key]) => key !== "test_data")
+        .reduce((sum, [, value]) => sum + Number(value || 0), 0);
+      toast.success(t("apps.detail.resetTestSuccess", { app: resetTarget.name, count }));
+      setResetTarget(null);
+      await apps.reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("error.generic"));
+    } finally {
+      setResetting(false);
+    }
+  };
 
   return (
     <AppShell>
@@ -114,11 +140,16 @@ export default function AppsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((app) => (
-            <Link
+            <article
               key={app.app_id}
-              href={`/owner/apps/detail/?id=${app.app_id}`}
               className="panel group relative flex flex-col gap-4 p-5 transition duration-300 hover:-translate-y-0.5 hover:border-linestrong hover:shadow-[0_24px_50px_-26px_rgba(124,58,237,0.55)]"
             >
+              <Link
+                href={`/owner/apps/detail/?id=${app.app_id}`}
+                className="absolute inset-0 z-0 rounded-[inherit]"
+                aria-label={`${t("apps.viewDetails")}: ${app.name}`}
+              />
+              <div className="pointer-events-none relative z-10 flex flex-1 flex-col gap-4">
               <div className="flex items-start gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={app.icon_url} alt="" className="h-13 w-13 h-[52px] w-[52px] rounded-2xl border border-line object-cover shadow-lg" />
@@ -168,10 +199,29 @@ export default function AppsPage() {
                   {app.last_connected_at ? formatRelative(app.last_connected_at, lang) : t("apps.neverConnected")}
                 </span>
               </div>
-            </Link>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setResetTarget(app); }}
+                className="pointer-events-auto relative z-20 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-[0.68rem] font-semibold text-warn transition hover:border-warn/45 hover:bg-warn/15"
+              >
+                <RotateCcw size={13} /> {t("apps.detail.resetTestShort")}
+              </button>
+            </article>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={resetTarget !== null}
+        onClose={() => { if (!resetting) setResetTarget(null); }}
+        onConfirm={resetTestData}
+        loading={resetting}
+        danger
+        title={resetTarget ? t("apps.detail.resetTestConfirmTitle", { app: resetTarget.name }) : t("apps.detail.resetTestTitle")}
+        description={t("apps.detail.resetTestConfirmDesc")}
+        confirmLabel={t("apps.detail.resetTestButton")}
+      />
     </AppShell>
   );
 }

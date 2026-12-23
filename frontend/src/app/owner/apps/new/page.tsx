@@ -26,7 +26,7 @@ const MODULES_FA: ModuleDef[] = [
   { key: "our_apps", label: "اپ‌های ما", desc: "کاتالوگ رسمی اپلیکیشن‌های تحت پوشش ARION." },
   { key: "ads", label: "تبلیغات داخلی", desc: "کمپین‌های معرفی متقابل، مستقل از تپسل." },
   { key: "remote_config", label: "تنظیمات از راه دور", desc: "فلگ‌ها، حالت تعمیر و تنظیمات بدون APK جدید." },
-  { key: "branding", label: "برندینگ آریون", desc: "نمایش «Powered by ARION» در اپ." },
+  { key: "branding", label: "برندینگ آریون", desc: "نمایش «Powered by ARION» و نام کامل ARION در اپ." },
   { key: "error_reports", label: "گزارش خطاها", desc: "گزارش استثناهای مدیریت‌شده از SDK." },
 ];
 const MODULES_EN: ModuleDef[] = [
@@ -35,7 +35,7 @@ const MODULES_EN: ModuleDef[] = [
   { key: "our_apps", label: "Our Apps", desc: "Official catalog of applications covered by ARION." },
   { key: "ads", label: "Internal Ads", desc: "Private cross-promotion campaigns, independent from Tapsell." },
   { key: "remote_config", label: "Remote Config", desc: "Feature flags, maintenance mode and settings without new APKs." },
-  { key: "branding", label: "ARION Branding", desc: "Official Powered by ARION branding components." },
+  { key: "branding", label: "ARION Branding", desc: "Official Powered by ARION branding + full ARION acronym components." },
   { key: "error_reports", label: "Error Reports", desc: "Handled exception reporting from the SDK." },
 ];
 const CATEGORIES = ["game", "utility", "productivity", "lifestyle", "education", "finance", "health", "social", "entertainment", "other"];

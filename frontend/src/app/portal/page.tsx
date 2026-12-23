@@ -9,14 +9,15 @@ import {
   LifeBuoy,
   Smartphone,
   Sparkles,
+  Ticket,
   Trophy,
 } from "lucide-react";
 import { useApi } from "@/lib/hooks";
 import type { PortalOverview } from "@/lib/ecosystem-types";
 import { useI18n } from "@/i18n/I18nProvider";
 import { usePortal } from "@/components/portal/PortalShell";
-import { formatDuration, formatNumber } from "@/lib/utils";
-import { EmptyState, ErrorBlock, LoadingBlock, Panel, StatCard } from "@/components/ui";
+import { formatDateTime, formatDuration, formatDurationCompact, formatNumber } from "@/lib/utils";
+import { EmptyState, ErrorBlock, LoadingBlock, Panel, StatCard, StatusBadge } from "@/components/ui";
 
 function ShieldMini() {
   return <BadgeCheck size={12} className="text-ok" />;
@@ -75,7 +76,7 @@ export default function PortalOverviewPage() {
       </section>
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-        <StatCard label={tx("Play time", "زمان استفاده")} value={s.has_usage_data && s.usage_seconds !== null ? formatDuration(s.usage_seconds, lang) : "—"} icon={Clock3} tone="info" hint={<Link href="/portal/activity/" className="text-accent hover:underline">{tx("Play time by app", "زمان استفاده هر اپ")}</Link>} />
+        <StatCard label={tx("Play time", "زمان استفاده")} value={s.has_usage_data && s.usage_seconds !== null ? formatDurationCompact(s.usage_seconds, lang) : "—"} icon={Clock3} tone="info" hint={<Link href="/portal/activity/" className="text-accent hover:underline">{tx("Play time by app", "زمان استفاده هر اپ")}</Link>} />
         <StatCard label={tx("Achievements", "دستاوردها")} value={`${formatNumber(s.achievements_unlocked, lang)} / ${formatNumber(s.achievements_total, lang)}`} icon={Trophy} tone="warn" hint={`${formatNumber(unlockedPct, lang)}%`} />
         <StatCard label={tx("Points balance", "موجودی امتیاز")} value={formatNumber(s.points, lang)} icon={Coins} tone="purple" hint={<Link href="/portal/points/" className="text-accent hover:underline">{tx("View history", "مشاهده تاریخچه")}</Link>} />
         <StatCard label={tx("Connected apps", "اپ‌های متصل")} value={formatNumber(s.connected_apps, lang)} icon={Smartphone} tone="ok" hint={tx("Linked to ARION", "متصل به ARION")} />
@@ -160,6 +161,55 @@ export default function PortalOverviewPage() {
           )}
         </Panel>
       </div>
+
+      <Panel
+        title={tx("Support", "پشتیبانی")}
+        description={tx("Your recent support conversations with the ARION team.", "آخرین گفتگوهای پشتیبانی شما با تیم ARION.")}
+        actions={
+          <Link href="/portal/support/" className="inline-flex items-center gap-1 whitespace-nowrap text-[0.7rem] font-medium text-accent hover:underline">
+            <LifeBuoy size={13} /> {tx("Support center", "مرکز پشتیبانی")}
+          </Link>
+        }
+      >
+        {data.recent_tickets.length === 0 ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-line bg-accent/10 text-accent">
+                <LifeBuoy size={18} />
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-fg">{tx("No support tickets yet", "هنوز تیکت پشتیبانی ندارید")}</div>
+                <div className="mt-0.5 truncate text-[0.66rem] text-muted">
+                  {tx("Need help with an app or your ARION account? Open a ticket anytime.", "برای اپ یا حساب ARION کمک لازم دارید؟ هر زمان تیکت ثبت کنید.")}
+                </div>
+              </div>
+            </div>
+            <Link href="/portal/support/" className="btn btn-secondary btn-sm shrink-0 gap-1.5">
+              <Ticket size={14} /> {tx("New ticket", "تیکت جدید")}
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {data.recent_tickets.slice(0, 4).map((tk) => (
+              <Link key={tk.id} href={`/portal/support/?ticket=${tk.id}`} className="ds-glass-soft ds-glass-hover flex min-w-0 items-center gap-3 p-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-accent/10 text-accent">
+                  <Ticket size={16} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-fg">{tk.subject}</span>
+                    <StatusBadge status={tk.status} />
+                  </span>
+                  <span className="mt-1 flex items-center gap-2 whitespace-nowrap text-[0.62rem] text-faint">
+                    <span className="font-mono">{tk.ticket_no}</span>
+                    <span className="truncate">{formatDateTime(tk.updated_at, lang)}</span>
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Panel>
 
       <section className="ds-glass relative overflow-hidden p-4 sm:p-5">
         <div className="orb end-[-14%] top-[-130%] h-56 w-56 bg-amber-400/25" />

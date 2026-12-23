@@ -144,7 +144,7 @@ class ARIONBrandingView @JvmOverloads constructor(
         val accent = if (dark) 0xFFC4B5FD.toInt() else 0xFF6D28D9.toInt()
         val panelFill = if (dark) 0xCC111735.toInt() else 0xFFFFFFFF.toInt()
         val panelStroke = if (dark) 0x338B5CF6 else 0x337C3AED
-        contentDescription = ArionBranding.FULL_ATTRIBUTION
+        contentDescription = ArionBranding.EXPANDED
 
         when (variant) {
             Variant.LOGO -> {
@@ -166,7 +166,13 @@ class ARIONBrandingView @JvmOverloads constructor(
                     text = ArionBranding.COMPACT_LINE
                     contentDescription = ArionBranding.COMPACT_LINE
                 }
+                val line2 = textView(8.5f, accent).apply {
+                    text = ArionBranding.FULL_NAME
+                    contentDescription = ArionBranding.EXPANDED
+                    maxLines = 2
+                }
                 col.addView(line1)
+                col.addView(line2)
                 row.addView(col)
                 addView(row)
             }
@@ -192,10 +198,16 @@ class ARIONBrandingView @JvmOverloads constructor(
                 val wordmark = textView(20f, fg, bold = true).apply {
                     text = "ARION"
                     letterSpacing = 0.12f
-                    setPadding(0, dp(1), 0, dp(2))
+                    setPadding(0, dp(1), 0, dp(1))
+                }
+                val expansion = textView(9.5f, accent).apply {
+                    text = ArionBranding.FULL_NAME
+                    contentDescription = ArionBranding.EXPANDED
+                    maxLines = 2
                 }
                 col.addView(poweredBy)
                 col.addView(wordmark)
+                col.addView(expansion)
                 container.addView(col)
                 addView(container)
             }

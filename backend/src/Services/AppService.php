@@ -725,9 +725,9 @@ SVG;
         if ($confirm !== $app['package_name']) {
             throw ApiException::validation(['confirm' => ['Type the exact package name to confirm data deletion.']]);
         }
-        $allowed = ['events', 'sessions', 'users', 'records', 'errors', 'ads'];
+        $allowed = ['events', 'sessions', 'users', 'records', 'errors', 'ads', 'test_data'];
         if (in_array('all_data', $scopes, true)) {
-            $scopes = $allowed;
+            $scopes = ['events', 'sessions', 'users', 'records', 'errors', 'ads'];
         }
         $scopes = array_values(array_unique(array_intersect($scopes, $allowed)));
         if ($scopes === []) {
@@ -736,6 +736,12 @@ SVG;
         $id = (int) $app['id'];
         $counts = Database::transaction(function () use ($id, $scopes, $app, $ownerId, $ipHash, $allowed): array {
             $counts = array_fill_keys($allowed, 0);
+            if (in_array('test_data', $scopes, true)) {
+                $counts['test_data'] = 1;
+                $counts = array_merge($counts, self::resetTestData($id));
+                AuditService::owner($ownerId, 'app.test_data_reset', 'application', $app['app_id'], ['deleted' => $counts], $ipHash);
+                return $counts;
+            }
             if (in_array('ads', $scopes, true)) {
                 $counts['ads'] += Database::execute('DELETE FROM ad_clicks WHERE application_id = ?', [$id]);
                 $counts['ads'] += Database::execute('DELETE FROM ad_impressions WHERE application_id = ?', [$id]);
@@ -760,7 +766,89 @@ SVG;
             AuditService::owner($ownerId, 'app.data_purged', 'application', $app['app_id'], ['scopes' => $scopes, 'deleted' => $counts], $ipHash);
             return $counts;
         });
-        NotificationService::create('data_purged', 'warning', 'Application data deleted', "Data was deleted for {$app['name']} (" . implode(', ', $scopes) . ').', '/owner/apps/detail/?id=' . $app['app_id'], null);
+        if (in_array('test_data', $scopes, true)) {
+            NotificationService::create('test_data_reset', 'success', 'Test data reset', "Test data for {$app['name']} was reset. The app is clean for production.", '/owner/apps/detail/?id=' . $app['app_id'], null);
+        } else {
+            NotificationService::create('data_purged', 'warning', 'Application data deleted', "Data was deleted for {$app['name']} (" . implode(', ', $scopes) . ').', '/owner/apps/detail/?id=' . $app['app_id'], null);
+        }
+        return $counts;
+    }
+
+    /**
+     * Reset every test/usage artifact for an application while keeping the app,
+     * keys, OAuth client, modules, config, schemas and achievement/point definitions.
+     * Used after a testing phase before real users start using the app.
+     *
+     * @return array<string,int>
+     */
+    private static function resetTestData(int $appDbId): array
+    {
+        $counts = [
+            'ads' => 0,
+            'events' => 0,
+            'sessions' => 0,
+            'users' => 0,
+            'sdk_connections' => 0,
+            'records' => 0,
+            'errors' => 0,
+            'versions' => 0,
+            'cloud_sync' => 0,
+            'connections' => 0,
+            'consents' => 0,
+            'tokens' => 0,
+            'achievements' => 0,
+            'points' => 0,
+        ];
+
+        $counts['ads'] += Database::execute('DELETE FROM ad_clicks WHERE application_id = ?', [$appDbId]);
+        $counts['ads'] += Database::execute('DELETE FROM ad_impressions WHERE application_id = ?', [$appDbId]);
+        $counts['events'] = Database::execute('DELETE FROM events WHERE application_id = ?', [$appDbId]);
+        $counts['sessions'] = Database::execute('DELETE FROM sessions WHERE application_id = ?', [$appDbId]);
+        $counts['records'] = Database::execute('DELETE FROM dynamic_records WHERE application_id = ?', [$appDbId]);
+        $counts['errors'] = Database::execute('DELETE FROM error_reports WHERE application_id = ?', [$appDbId]);
+        $counts['versions'] = Database::execute('DELETE FROM application_versions WHERE application_id = ?', [$appDbId]);
+        $counts['cloud_sync'] += Database::execute('DELETE FROM cloud_sync_items WHERE application_id = ?', [$appDbId]);
+        $counts['cloud_sync'] += Database::execute('DELETE FROM cloud_sync_users WHERE application_id = ?', [$appDbId]);
+
+        // Revoke/remove test app sessions, consents and OAuth tokens so test accounts reconnect cleanly.
+        $counts['tokens'] += Database::execute('DELETE FROM oauth_access_tokens WHERE application_id = ?', [$appDbId]);
+        $counts['tokens'] += Database::execute('DELETE FROM oauth_refresh_tokens WHERE application_id = ?', [$appDbId]);
+        $counts['tokens'] += Database::execute('DELETE FROM oauth_authorization_codes WHERE application_id = ?', [$appDbId]);
+        $counts['consents'] = Database::execute('DELETE FROM user_consents WHERE application_id = ?', [$appDbId]);
+        $counts['connections'] = Database::execute('DELETE FROM user_app_connections WHERE application_id = ?', [$appDbId]);
+
+        // Remove gamification earned from test events for this app and recalculate affected balances.
+        $counts['achievements'] += Database::execute(
+            'DELETE ua FROM user_achievements ua JOIN achievements ac ON ac.id = ua.achievement_id WHERE ac.application_id = ?',
+            [$appDbId]
+        );
+        $counts['achievements'] += Database::execute('DELETE FROM user_achievements WHERE application_id = ?', [$appDbId]);
+        Database::execute(
+            'DELETE uf FROM user_featured_achievements uf JOIN achievements ac ON ac.id = uf.achievement_id WHERE ac.application_id = ?',
+            [$appDbId]
+        );
+        $affectedUsers = array_map('intval', array_column(
+            Database::fetchAll('SELECT DISTINCT user_id FROM points_ledger WHERE application_id = ?', [$appDbId]),
+            'user_id'
+        ));
+        $counts['points'] = Database::execute('DELETE FROM points_ledger WHERE application_id = ?', [$appDbId]);
+        foreach ($affectedUsers as $userId) {
+            Database::execute(
+                'UPDATE arion_users SET points_balance = (SELECT COALESCE(SUM(points), 0) FROM points_ledger WHERE user_id = ?) WHERE id = ?',
+                [$userId, $userId]
+            );
+        }
+
+        // Installations last (identity links cascade; remaining references are nulled by FKs).
+        $counts['users'] = Database::execute('DELETE FROM installations WHERE application_id = ?', [$appDbId]);
+        $counts['sdk_connections'] = Database::execute('DELETE FROM sdk_connections WHERE application_id = ?', [$appDbId]);
+
+        // Reset connection state/version so the app starts from "never connected" after its test phase.
+        Database::execute(
+            'UPDATE applications SET sdk_version = NULL, first_connected_at = NULL, last_connected_at = NULL, updated_at = UTC_TIMESTAMP() WHERE id = ?',
+            [$appDbId]
+        );
+
         return $counts;
     }
 

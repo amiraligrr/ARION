@@ -20,6 +20,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Settings2,
   ShieldAlert,
   Sparkles,
@@ -1072,6 +1073,8 @@ function DangerZone({ detail, onDeleted, onReload }: { detail: AppDetail; onDele
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [purging, setPurging] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const scopeDefs = [
     { key: "events", label: t("apps.detail.purgeEvents") },
@@ -1089,6 +1092,26 @@ function DangerZone({ detail, onDeleted, onReload }: { detail: AppDetail; onDele
       const without = prev.filter((s) => s !== "all_data");
       return without.includes(key) ? without.filter((s) => s !== key) : [...without, key];
     });
+  };
+
+  const resetTestData = async () => {
+    setResetting(true);
+    try {
+      const res = await api<{ deleted: Record<string, number> }>(`/apps/${detail.app_id}/purge`, {
+        method: "POST",
+        body: { scopes: ["test_data"], confirm: detail.package_name },
+      });
+      const count = Object.entries(res.data.deleted)
+        .filter(([key]) => key !== "test_data")
+        .reduce((sum, [, value]) => sum + Number(value || 0), 0);
+      toast.success(t("apps.detail.resetTestSuccess", { app: detail.name, count }));
+      setResetOpen(false);
+      onReload();
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setResetting(false);
+    }
   };
 
   const purge = async () => {
@@ -1130,6 +1153,21 @@ function DangerZone({ detail, onDeleted, onReload }: { detail: AppDetail; onDele
   return (
     <div className="space-y-4">
       <Panel title={t("apps.detail.dangerTitle")} description={t("apps.detail.dangerDesc")}>
+        <div className="mb-4 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-accent"><RotateCcw size={17} /></span>
+              <div>
+                <h3 className="text-sm font-semibold text-fg">{t("apps.detail.resetTestTitle")}</h3>
+                <p className="mt-1 max-w-2xl text-xs leading-6 text-muted">{t("apps.detail.resetTestDesc")}</p>
+              </div>
+            </div>
+            <Button variant="danger-soft" icon={RotateCcw} onClick={() => setResetOpen(true)} className="shrink-0">
+              {t("apps.detail.resetTestButton")}
+            </Button>
+          </div>
+        </div>
+
         <div className="rounded-2xl border border-warn/30 bg-warn/[0.05] p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-warn/30 bg-warn/10 text-warn"><AlertTriangle size={17} /></span>
@@ -1184,6 +1222,17 @@ function DangerZone({ detail, onDeleted, onReload }: { detail: AppDetail; onDele
           </div>
         </div>
       </Panel>
+
+      <ConfirmDialog
+        open={resetOpen}
+        onClose={() => { if (!resetting) setResetOpen(false); }}
+        onConfirm={resetTestData}
+        loading={resetting}
+        danger
+        title={t("apps.detail.resetTestConfirmTitle", { app: detail.name })}
+        description={t("apps.detail.resetTestConfirmDesc")}
+        confirmLabel={t("apps.detail.resetTestButton")}
+      />
     </div>
   );
 }

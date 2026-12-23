@@ -1,3 +1,11 @@
+
+/** Convert Persian/Arabic-Indic digits to Latin digits while keeping other characters. */
+export function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
+
 export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
@@ -107,6 +115,18 @@ export function formatDuration(seconds: number | null | undefined, lang = "en"):
   const remM = m % 60;
   if (fa) return remM ? `${formatNumber(h, lang)} ساعت و ${formatNumber(remM, lang)} دقیقه` : `${formatNumber(h, lang)} ساعت`;
   return remM ? `${h}h ${remM}m` : `${h}h`;
+}
+
+/** Short duration for compact stat tiles (avoids truncation on mobile). */
+export function formatDurationCompact(seconds: number | null | undefined, lang = "en"): string {
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds)) return "—";
+  const s = Math.max(0, Math.round(seconds));
+  const fa = lang === "fa";
+  if (s < 60) return fa ? `${formatNumber(s, lang)} ثانیه` : `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return fa ? `${formatNumber(m, lang)} دقیقه` : `${m}m`;
+  const h = Math.floor(m / 60);
+  return fa ? `${formatNumber(h, lang)} ساعت` : `${h}h`;
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

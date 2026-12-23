@@ -26,7 +26,7 @@ If the owner can open the dashboard, the fastest path is **Applications → app 
 > - Never implement public owner registration, subscriptions, billing or customer tenants — ARION has one private owner; ARION end-user accounts are separate.
 > - Tapsell remains an independent SDK. Never fake a Tapsell rewarded video or reward confirmation. Placements routed to `tapsell` are handled only by Tapsell; placements routed to `arion` use `ARION.ads.load(...)`.
 > - Keep `autoTrackAppOpen = true` and `autoTrackSessions = true`. Apps with their own server/backend/sub-admin must keep their own logs **and** mirror daily `app_open` to ARION (`/sdk/app-open` or SDK) and support Login with ARION.
-> - Branding must be exactly `Powered by ARION` (via `ARIONBrandingView`). App UI/footer must not add founder/company/made-by/made-with/AppFactory attribution lines.
+> - Branding must be exactly `Powered by ARION` (via `ARIONBrandingView`) together with the exact expansion `ARION (Amiraligrr Resource & Intelligence Operations Network)`. App UI/footer must not add any other founder/company/made-by/made-with/AppFactory attribution lines.
 > - Banned ARION accounts are blocked across **all** ARION-covered apps (`403 account_banned` with reason/expiry/support info); never bypass. Timed bans lift automatically.
 
 ## 1. Inspect the host project
@@ -200,6 +200,7 @@ Every connected app must include the exact text:
 
 ```text
 Powered by ARION
+ARION (Amiraligrr Resource & Intelligence Operations Network)
 ```
 
 Use the provided `ARIONBrandingView`. Add the full variant to the About / information screen (always reachable). Optionally add the compact variant as a main-screen footer only when `branding.show_compact_footer` is true.
@@ -221,7 +222,7 @@ val branding = ARIONBrandingView(this).apply {
 aboutContainer.addView(branding)
 ```
 
-Do not translate, shorten or rewrite the attribution. Do not place a large banner on every screen. App UI/footer attribution must contain **only** `Powered by ARION`: remove any founder/company/made-by/made-with/AppFactory lines.
+Do not translate, shorten or rewrite the attribution or the expansion. Do not place a large banner on every screen. App UI/footer attribution must contain **only** `Powered by ARION` plus `ARION (Amiraligrr Resource & Intelligence Operations Network)`: remove any other founder/company/made-by/made-with/AppFactory lines.
 
 Branding must remain reachable in About/Settings as the `FULL` variant even if Remote Config changes other variants/footers.
 
@@ -337,9 +338,9 @@ Read [`INTEGRATION_RULES.md`](INTEGRATION_RULES.md) for the complete canonical r
 4. **Identity:** Login with ARION OAuth Authorization Code + PKCE S256 only, exact redirect `arion-<package>://oauth/callback`, `singleTask`, `handleRedirect` in `onCreate`/`onNewIntent`, `/sdk/identity/link` after login, rotating refresh tokens, logout unlink/revoke. Never a custom ARION password form or client secret.
 5. **Own-server apps:** keep own logs/auth **plus** daily `app_open`, sessions, events, records, Login with ARION + linking, and ban enforcement.
 6. **Bans:** `403 account_banned` blocks the account across all ARION-covered apps; show reason, permanent/timed expiry and support appeal path; timed bans lift automatically.
-7. **Branding:** exact `Powered by ARION` via `ARIONBrandingView` in About/Settings; app UI/footer contains only `Powered by ARION` (no extra founder/company/made-by/AppFactory lines).
+7. **Branding:** exact `Powered by ARION` + `ARION (Amiraligrr Resource & Intelligence Operations Network)` via `ARIONBrandingView` in About/Settings and intro/footer; app UI/footer contains no other founder/company/made-by/AppFactory lines.
 8. **Remote config & offline:** safe defaults, cached offline, maintenance notice, ARION ads only for `arion` placements, Tapsell untouched, app works in airplane mode and without an ARION account.
-9. **AppFactory-generated apps:** preserve `AppFactoryApp`, `MainActivity` redirect/intro/theme, `ArionAccountCard` (login/avatar/points/role/portal/admin links/logout/branding), `ArionSupportCard`, `ArionMaintenanceNotice`, optional `ArionAdSlot`, `ArionCloudSync`, Lucky Glass / Aurora Violet-Cyan theme, package/applicationId and exact manifest scheme. AppFactory auto-registers the app, ensures OAuth redirect, required modules (`analytics, records, remote_config, branding, error_reports, cloud_sync`) and `app_action` schema, injects only the public key into BuildConfig and exports `ARION_INTEGRATION.md` + `metadata.json` (no secrets/keys).
+9. **AppFactory-generated apps:** preserve `AppFactoryApp`, `MainActivity` redirect/intro/theme, `ArionAccountCard` (login/avatar/points/role/portal/admin links/logout/branding), `ArionSupportCard`, `ArionMaintenanceNotice`, required `ArionAdSlot("home_native")` on the home surface, `ArionCloudSync`, Lucky Glass / Aurora Violet-Cyan theme, package/applicationId and exact manifest scheme. AppFactory auto-registers the app, ensures OAuth redirect, required modules (`analytics, records, ads, remote_config, branding, error_reports, cloud_sync`) and `app_action` schema, injects only the public key into BuildConfig and exports `ARION_INTEGRATION.md` + `metadata.json` (no secrets/keys).
 10. **Single owner / no SaaS:** no public owner signup, subscriptions, billing, plans, or tenants.
 
 ## 5. Java interop
@@ -385,7 +386,7 @@ ARIONIdentity.handleRedirect(intent);
 - [ ] About / Settings screen shows the exact mandatory ARION attribution.
 - [ ] Login with ARION opens the browser with PKCE S256, returns via `arion-<packageName>://oauth/callback`, and `ARIONIdentity.handleRedirect(intent)` completes sign-in and links the installation.
 - [ ] Signed-in profile exposes avatar/name/role; admin accounts show the owner console link; portal + support ticket flows work; logout unlinks and revokes tokens.
-- [ ] App UI shows only exact `Powered by ARION` attribution (no extra founder/made-by/AppFactory lines).
+- [ ] App UI shows exact `Powered by ARION` attribution and `ARION (Amiraligrr Resource & Intelligence Operations Network)` expansion (no extra founder/made-by/AppFactory lines).
 - [ ] Own-server apps mirror daily `app_open` idempotently and handle `403 account_banned` by blocking access with reason/expiry/support path.
 - [ ] `ARIONIdentity.getAchievements` / `getPoints` return server data after sign-in, and `logout` unlinks + revokes tokens.
 - [ ] `grep`/search confirms no owner/admin secret or OAuth client secret exists anywhere in the app or repo.

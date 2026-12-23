@@ -7,6 +7,7 @@ import { ArrowLeft, BadgeCheck, CheckCircle2, Eye, EyeOff, KeyRound, Phone, Shie
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AccountShell } from "@/components/account/AccountShell";
+import { normalizeDigits } from "@/lib/utils";
 
 type Step = "phone" | "otp" | "reset" | "done";
 
@@ -63,7 +64,8 @@ function ForgotPasswordContent() {
   const requestOtp = async (isResend = false) => {
     setError(null);
     setNotice(null);
-    if (!phone.trim()) {
+    const cleanPhone = normalizeDigits(phone).trim();
+    if (!cleanPhone) {
       setError(tx("Enter your phone number first.", "ابتدا شماره تلفن خود را وارد کنید."));
       return;
     }
@@ -71,7 +73,7 @@ function ForgotPasswordContent() {
     try {
       const res = await api<{ sent: boolean; resend_after: number; debug_code?: string; autofill?: boolean }>("/account/otp/request", {
         method: "POST",
-        body: { phone: phone.trim(), purpose: "reset" },
+        body: { phone: cleanPhone, purpose: "reset" },
         skipAuthEvent: true,
       });
       const debug = res.data.debug_code ?? null;
@@ -94,7 +96,8 @@ function ForgotPasswordContent() {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (!/^\d{6}$/.test(otp.trim())) {
+    const cleanCode = normalizeDigits(otp).trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
       setError(tx("Enter the 6-digit verification code.", "کد تأیید ۶ رقمی را وارد کنید."));
       return;
     }
@@ -102,7 +105,7 @@ function ForgotPasswordContent() {
     try {
       const res = await api<{ verification_token: string }>("/account/otp/verify", {
         method: "POST",
-        body: { phone: phone.trim(), purpose: "reset", code: otp.trim() },
+        body: { phone: normalizeDigits(phone).trim(), purpose: "reset", code: cleanCode },
         skipAuthEvent: true,
       });
       setVerificationToken(res.data.verification_token);
@@ -113,6 +116,12 @@ function ForgotPasswordContent() {
       setBusy(false);
     }
   };
+
+  const passwordChecks = [
+    { ok: password.length >= 8, label: tx("At least 8 characters", "حداقل ۸ کاراکتر") },
+    { ok: /[A-Za-z]/.test(password) && /[0-9]/.test(password), label: tx("One letter and one number", "حداقل یک حرف و یک عدد") },
+    { ok: password.length > 0 && password === confirmPassword, label: tx("Passwords match", "تکرار رمز یکسان است") },
+  ];
 
   const resetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,7 +138,7 @@ function ForgotPasswordContent() {
     try {
       await api("/account/password/reset", {
         method: "POST",
-        body: { phone: phone.trim(), verification_token: verificationToken, password },
+        body: { phone: normalizeDigits(phone).trim(), verification_token: verificationToken, password },
         skipAuthEvent: true,
       });
       setStep("done");
@@ -198,7 +207,7 @@ function ForgotPasswordContent() {
                   className="input text-start"
                   placeholder="0912 123 4567"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => { setPhone(normalizeDigits(e.target.value)); setError(null); }}
                   required
                 />
               </div>
@@ -244,10 +253,10 @@ function ForgotPasswordContent() {
                   autoComplete="one-time-code"
                   dir="ltr"
                   maxLength={6}
-                  className="input text-center font-mono text-lg tracking-[0.5em]"
+                  className="input h-12 text-center font-mono text-xl tracking-[0.4em] sm:text-lg sm:tracking-[0.5em]"
                   placeholder="······"
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) => { setOtp(normalizeDigits(e.target.value).replace(/\D/g, "").slice(0, 6)); setError(null); }}
                   required
                 />
               </div>
@@ -279,7 +288,7 @@ function ForgotPasswordContent() {
                     className="input pe-10"
                     placeholder={tx("At least 8 characters", "حداقل ۸ کاراکتر")}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); setError(null); }}
                     required
                     minLength={8}
                   />
@@ -297,10 +306,18 @@ function ForgotPasswordContent() {
                   className="input"
                   placeholder="••••••••"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => { setConfirmPassword(e.target.value); setError(null); }}
                   required
                   minLength={8}
                 />
+              </div>
+              <div className="ds-glass-soft flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5 text-[0.68rem]">
+                {passwordChecks.map((check) => (
+                  <span key={check.label} className={`inline-flex items-center gap-1.5 whitespace-nowrap ${check.ok ? "text-ok" : "text-muted"}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${check.ok ? "bg-ok" : "bg-faint"}`} />
+                    {check.label}
+                  </span>
+                ))}
               </div>
               <button type="submit" disabled={busy} className="btn btn-primary btn-lg w-full gap-2">
                 {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <KeyRound size={17} />}

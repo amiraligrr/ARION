@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, CheckCircle2, Eye, EyeOff, Phone, Sh
 import { api, ApiError, setUserCsrfToken } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AccountShell } from "@/components/account/AccountShell";
-import { cn } from "@/lib/utils";
+import { cn, normalizeDigits } from "@/lib/utils";
 import type { ArionUser } from "@/lib/ecosystem-types";
 
 type Step = "phone" | "otp" | "name" | "gender" | "account";
@@ -17,12 +17,6 @@ function safeReturn(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/portal/";
   if (raw.startsWith("/account/register")) return "/portal/";
   return raw;
-}
-
-function normalizeDigits(value: string): string {
-  return value
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 }
 
 function isLikelyIranianMobile(raw: string): boolean {
@@ -193,7 +187,7 @@ function RegisterContent() {
       if (!isResend) {
         const lookup = await api<{ exists: boolean; phone: string }>("/account/lookup", {
           method: "POST",
-          body: { phone: phone.trim() },
+          body: { phone: normalizeDigits(phone).trim() },
           skipAuthEvent: true,
         });
         if (lookup.data.exists) {
@@ -205,7 +199,7 @@ function RegisterContent() {
       }
       const res = await api<{ sent: boolean; phone: string; expires_in: number; resend_after: number; debug_code?: string; onscreen_code?: string; delivery?: string; autofill?: boolean }>("/account/otp/request", {
         method: "POST",
-        body: { phone: phone.trim(), purpose: "register" },
+        body: { phone: normalizeDigits(phone).trim(), purpose: "register" },
         skipAuthEvent: true,
       });
       const debug = res.data.debug_code ?? null;
@@ -247,7 +241,7 @@ function RegisterContent() {
     try {
       const res = await api<{ verification_token: string }>("/account/otp/verify", {
         method: "POST",
-        body: { phone: phone.trim(), purpose: "register", code: otp.trim() },
+        body: { phone: normalizeDigits(phone).trim(), purpose: "register", code: normalizeDigits(otp).trim() },
         skipAuthEvent: true,
       });
       setVerificationToken(res.data.verification_token);
@@ -292,9 +286,17 @@ function RegisterContent() {
   };
 
   const usernamesSuggestions = useMemo(() => {
-    const base = (firstName.trim() + lastName.trim() || "arion").toLowerCase().replace(/[^a-z0-9]/g, "");
-    return base && /^[a-z]/.test(base) && base.length >= 3 ? `${base.slice(0, 20)}_arion` : "arion_user";
-  }, [firstName, lastName]);
+    const base = (firstName.trim() + lastName.trim()).toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (base && /^[a-z]/.test(base) && base.length >= 3) return `${base.slice(0, 20)}_arion`;
+    const suffix = normalizeDigits(phone).replace(/\D/g, "").slice(-4);
+    return suffix.length === 4 ? `arion_${suffix}` : "arion_user";
+  }, [firstName, lastName, phone]);
+
+  const passwordChecks = [
+    { ok: password.length >= 8, label: tx("At least 8 characters", "حداقل ۸ کاراکتر") },
+    { ok: /[A-Za-z]/.test(password) && /[0-9]/.test(password), label: tx("One letter and one number", "حداقل یک حرف و یک عدد") },
+    { ok: password.length > 0 && password === confirmPassword, label: tx("Passwords match", "تکرار رمز یکسان است") },
+  ];
 
   const submitRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -334,7 +336,7 @@ function RegisterContent() {
       const res = await api<{ user: ArionUser; csrf_token: string }>("/account/register", {
         method: "POST",
         body: {
-          phone: phone.trim(),
+          phone: normalizeDigits(phone).trim(),
           verification_token: verificationToken,
           first_name: firstName.trim(),
           last_name: lastName.trim(),
@@ -434,7 +436,7 @@ function RegisterContent() {
               className="input h-12 text-base text-start sm:h-11"
               placeholder="0912 123 4567"
               value={phone}
-              onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }}
+              onChange={(e) => { setPhone(normalizeDigits(e.target.value)); clearFieldError("phone"); }}
               aria-invalid={Boolean(fieldErrors.phone?.[0])}
               required
             />
@@ -644,6 +646,17 @@ function RegisterContent() {
             ) : (
               <p className="hint">{tx("Lowercase letters, numbers and underscores; starts with a letter.", "حروف کوچک انگلیسی، اعداد و زیرخط؛ با حرف شروع شود.")}</p>
             )}
+            {usernamesSuggestions !== username ? (
+              <button
+                type="button"
+                onClick={() => { setUsername(usernamesSuggestions); clearFieldError("username"); }}
+                className="ds-chip mt-2 max-w-full gap-1.5 border-accent/30! text-accent! transition hover:bg-accent/15"
+              >
+                <Sparkles size={11} />
+                <span className="whitespace-nowrap">{tx("Use suggestion", "پیشنهاد")}:</span>
+                <span dir="ltr" className="truncate font-mono">{usernamesSuggestions}</span>
+              </button>
+            ) : null}
           </div>
           <div>
             <label className="label" htmlFor="reg-pass">{tx("Password", "رمز عبور")}</label>
@@ -669,6 +682,14 @@ function RegisterContent() {
             ) : (
               <p className="hint">{tx("At least 8 characters with one letter and one number.", "حداقل ۸ کاراکتر، شامل یک حرف و یک عدد.")}</p>
             )}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.66rem]">
+              {passwordChecks.map((check) => (
+                <span key={check.label} className={`inline-flex items-center gap-1.5 whitespace-nowrap ${check.ok ? "text-ok" : "text-faint"}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${check.ok ? "bg-ok" : "bg-faint"}`} />
+                  {check.label}
+                </span>
+              ))}
+            </div>
           </div>
           <div>
             <label className="label" htmlFor="reg-pass2">{tx("Confirm password", "تکرار رمز عبور")}</label>

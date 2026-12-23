@@ -193,6 +193,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <Link href="/" className="block">
               <ArionLogo size={36} subtitle={tx("User Portal", "پرونده کاربری")} />
             </Link>
+            <p className="mt-2 text-[0.57rem] font-medium leading-4 text-faint" dir="ltr">
+              Amiraligrr Resource &amp; Intelligence Operations Network
+            </p>
           </div>
           <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
             <div className="mb-2 px-3 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-faint">
@@ -377,6 +380,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <LogOut size={16} />
                 <span>{tx("Sign out", "خروج از حساب")}</span>
               </button>
+              <p className="mt-3 text-center text-[0.58rem] leading-4 text-faint" dir="ltr">
+                Powered by ARION · Amiraligrr Resource &amp; Intelligence Operations Network
+              </p>
             </div>
           </div>
         ) : null}

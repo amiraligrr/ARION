@@ -14,9 +14,10 @@ export const metadata: Metadata = {
     template: "%s · ARION",
   },
   description:
-    "ARION is the shared account, progress and support layer for applications covered by ARION: one account, connected apps, achievements, points, privacy controls and central support.",
+    "ARION (Amiraligrr Resource & Intelligence Operations Network) is the shared account, progress and support layer for applications covered by ARION: one account, connected apps, achievements, points, privacy controls and central support.",
   keywords: [
     "ARION",
+    "Amiraligrr Resource & Intelligence Operations Network",
     "ARION account",
     "ARION apps",
     "applications covered by ARION",
@@ -66,13 +67,14 @@ export const metadata: Metadata = {
   },
   other: {
     "arion-branding": "Powered by ARION",
+    "arion-full-name": "ARION (Amiraligrr Resource & Intelligence Operations Network)",
   },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0a0a0c",
+  themeColor: "#090b14",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

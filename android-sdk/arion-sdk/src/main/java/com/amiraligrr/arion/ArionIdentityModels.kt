@@ -59,13 +59,24 @@ data class ArionUser(
         } else {
             isAdmin
         }
+        val linkPicture = linkUser.optString("avatar_url", "")
+            .ifBlank { linkUser.optString("picture", "") }
+            .ifBlank { linkUser.optString("picture_url", "") }
+        val currentPicture = pictureUrl?.trim().orEmpty()
+        val resolvedPicture = when {
+            isAbsoluteHttpUrl(linkPicture) -> linkPicture
+            isAbsoluteHttpUrl(currentPicture) -> currentPicture
+            linkPicture.isNotBlank() -> linkPicture
+            currentPicture.isNotBlank() -> currentPicture
+            else -> null
+        }
         return copy(
             userId = linkUser.optString("user_id", "").ifBlank { userId },
             username = linkUser.optString("username", "").ifBlank { username },
             displayName = linkUser.optString("display_name", "").ifBlank { linkUser.optString("full_name", "").ifBlank { displayName } },
             firstName = linkUser.optString("first_name", "").ifBlank { firstName },
             lastName = linkUser.optString("last_name", "").ifBlank { lastName },
-            pictureUrl = linkUser.optString("avatar_url", "").ifBlank { pictureUrl },
+            pictureUrl = resolvedPicture,
             city = linkUser.optString("city", "").ifBlank { city },
             phoneNumber = linkUser.optString("phone", "").ifBlank { phoneNumber },
             phoneVerified = if (linkUser.has("phone_verified")) linkUser.optBoolean("phone_verified", phoneVerified) else phoneVerified,
@@ -74,7 +85,26 @@ data class ArionUser(
         )
     }
 
+    /** Resolve relative ARION avatar paths (e.g. /uploads/... or /api/v1/users/.../avatar) to an absolute URL. */
+    internal fun withAbsolutePictureUrl(origin: String): ArionUser {
+        val raw = pictureUrl?.trim().orEmpty()
+        if (raw.isEmpty()) return if (pictureUrl == null) this else copy(pictureUrl = null)
+        val resolved = when {
+            isAbsoluteHttpUrl(raw) -> raw
+            raw.startsWith("//") -> "https:$raw"
+            raw.startsWith("/") -> origin.trimEnd('/') + raw
+            else -> raw
+        }
+        return if (resolved == pictureUrl) this else copy(pictureUrl = resolved)
+    }
+
+
     internal companion object {
+        private fun isAbsoluteHttpUrl(value: String): Boolean {
+            val trimmed = value.trim()
+            return trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)
+        }
+
         fun fromJson(json: JSONObject): ArionUser {
             val claimsMap = runCatching { ArionConfigResolver.jsonToKotlin(json) as? Map<String, Any?> }.getOrNull() ?: emptyMap()
             val roleRaw = json.optString("role", "").trim().lowercase()

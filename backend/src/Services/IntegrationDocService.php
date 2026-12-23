@@ -7,6 +7,7 @@ namespace Arion\Services;
 final class IntegrationDocService
 {
     public const BRANDING_LINE_1 = 'Powered by ARION';
+    public const BRANDING_EXPANSION = 'ARION (Amiraligrr Resource & Intelligence Operations Network)';
 
     /**
      * Generate application-specific AI integration instructions (markdown).
@@ -257,9 +258,10 @@ final class IntegrationDocService
             $l[] = '';
             $l[] = '```text';
             $l[] = self::BRANDING_LINE_1;
+            $l[] = self::BRANDING_EXPANSION;
             $l[] = '```';
             $l[] = '';
-            $l[] = 'The wording is mandatory — do not translate, shorten or rewrite it. Use the SDK branding view:';
+            $l[] = 'Both lines are mandatory — do not translate, shorten or rewrite them. The full branding view must always be reachable in About/Settings. Use the SDK branding view:';
             $l[] = '';
             $l[] = '```xml';
             $l[] = '<!-- About / Settings screen -->';
@@ -276,7 +278,7 @@ final class IntegrationDocService
             $l[] = 'aboutContainer.addView(branding)';
             $l[] = '```';
             $l[] = '';
-            $l[] = 'Current dashboard branding settings: variant `' . $variant . '`, theme `' . $theme . '`, show on About: ' . ($showOnAbout ? 'yes' : 'no') . ', compact footer: ' . ($showCompact ? 'yes' : 'no') . '. Variants: `FULL` (logo + Powered by ARION), `COMPACT` (compact Powered by ARION), `LOGO` (logo mark only). The attribution must always remain reachable in About/Settings.';
+            $l[] = 'Current dashboard branding settings: variant `' . $variant . '`, theme `' . $theme . '`, show on About: ' . ($showOnAbout ? 'yes' : 'no') . ', compact footer: ' . ($showCompact ? 'yes' : 'no') . '. Variants: `FULL` (logo + Powered by ARION + full ARION acronym expansion), `COMPACT` (compact Powered by ARION + full ARION acronym expansion), `LOGO` (logo mark only). The attribution and expansion must always remain reachable in About/Settings.';
             $l[] = '';
         }
         if ($has('error_reports')) {
@@ -365,10 +367,10 @@ final class IntegrationDocService
         $l[] = '- **Daily opens & sessions:** keep `autoTrackAppOpen = true` and `autoTrackSessions = true`; the SDK emits `app_open`, `app_close`, `session_start` and `session_end` automatically. Do not disable them and do not emit duplicate manual `app_open` events in SDK apps. Own-server/web opens must also mirror to `/sdk/app-open` in addition to keeping their own server logs.';
         $l[] = '- **Key actions:** record meaningful actions (e.g. create/save/delete/complete/purchase/support) with `ARION.record("app_action", mapOf("action" to "...", "target" to "...", "metadata" to mapOf(...)))` inside `runCatching`; never block or crash UI. AppFactory ensures the `app_action` schema (`action` string required indexed max 64, `target` optional max 120, `metadata` optional JSON).';
         $l[] = '- **Login with ARION:** required in every connected app (and in addition to own auth for own-server apps). Keep the redirect intent-filter scheme exact, forward `onCreate`/`onNewIntent` to `ARIONIdentity.handleRedirect(intent)`, never build a custom ARION phone/password form, never bypass PKCE S256, never accept unregistered redirect URIs.';
-        $l[] = '- **Branding:** the exact text `Powered by ARION` via `ARIONBrandingView` must always be reachable in About/Settings. Do not translate/shorten/rewrite it. App UI/footer must contain only `Powered by ARION` as attribution: no founder, company, made-by, made-with, AppFactory or similar extra lines.';
+        $l[] = '- **Branding:** the exact text `Powered by ARION` via `ARIONBrandingView`, together with the exact expanded acronym `ARION (Amiraligrr Resource & Intelligence Operations Network)`, must always be reachable in About/Settings (and on app intro/footer). Do not translate/shorten/rewrite either string. App UI/footer must not add any other attribution/founder/company/made-by/made-with/AppFactory lines.';
         $l[] = '- **Remote config & offline:** read `maintenance_mode`, `maintenance_message`, `feature_flags.*`, `branding.*`, `ad_placements` and `ads_enabled` with safe defaults; the app must launch and work in airplane mode and without an ARION account. Cached config is used offline.';
         $l[] = '- **Support/portal/cloud sync:** signed-in apps can show portal/admin links (admin link only when `isAdmin`), submit support tickets, and optionally sync local-first data via `ARIONIdentity.syncCloud`. Failures are best-effort and non-blocking.';
-        $l[] = '- **Ads:** ARION internal ads are only loaded for placements routed to `arion`; if unavailable/empty continue normally. Tapsell placements remain Tapsell-only and rewards are never faked.';
+        $l[] = '- **Ads:** every app must support ARION internal ads on the `home_native` placement (`ARION.ads.load("home_native")` / `ArionAdSlot("home_native")`), recording impressions and clicks, and only load placements routed to `arion`. If unavailable/empty continue normally. Tapsell placements remain Tapsell-only and rewards are never faked.';
         $l[] = '- **Own-server/admin:** keep your own logs and auth, but ARION requirements are additional and mandatory (daily `app_open`, sessions, key events, records, Login with ARION + linking, and ban enforcement).';
         $l[] = '';
         $l[] = '### 4.11 Bans, account status and global enforcement';
@@ -403,7 +405,7 @@ final class IntegrationDocService
         $l[] = '- Tapsell remains an independent SDK. ARION never replaces Tapsell banners, rewarded videos or reward verification.';
         $l[] = '- For Login with ARION, never embed an OAuth client secret, never bypass PKCE S256, and never accept tokens over an unverified redirect URI. Only call ARION identity endpoints through the SDK (or a vetted OAuth library).';
         $l[] = '- Never disable `autoTrackAppOpen`/`autoTrackSessions`; own-server launches must mirror daily `app_open` via `/sdk/app-open` in addition to own logs.';
-        $l[] = '- Never add extra attribution lines in the app UI; only exact `Powered by ARION` via `ARIONBrandingView` is allowed.';
+        $l[] = '- Never add extra attribution lines in the app UI; only exact `Powered by ARION` plus the exact expansion `ARION (Amiraligrr Resource & Intelligence Operations Network)` via `ARIONBrandingView` is allowed.';
         $l[] = '- Banned accounts (`403 account_banned`) must be blocked with the ban reason/expiry/support path; never bypass ARION revocation.';
         $l[] = '';
         $l[] = '## 7. Verification checklist';
@@ -420,7 +422,7 @@ final class IntegrationDocService
         }
         $l[] = '- [ ] If this app has its own server/admin panel: daily `app_open` events appear in ARION Analytics in addition to the app\'s own logs (idempotent `/sdk/app-open` or SDK), and Login with ARION works and links the installation to the ARION account.';
         $l[] = '- [ ] Banned-account responses (`403 account_banned`) are handled by stopping access and showing the reason/expiry/support path.';
-        $l[] = '- [ ] App UI shows only exact `Powered by ARION` attribution (no extra founder/made-by/AppFactory lines).';
+        $l[] = '- [ ] App UI shows exact `Powered by ARION` attribution and `ARION (Amiraligrr Resource & Intelligence Operations Network)` expansion (no extra founder/made-by/AppFactory lines).';
         if ($has('our_apps')) {
             $l[] = '- [ ] `ARION.apps.getAll` returns the catalog (or the cached catalog when offline).';
         }
@@ -428,11 +430,11 @@ final class IntegrationDocService
             $l[] = '- [ ] Changing a value in Remote Config is received by the app after refresh, and cached config is used offline.';
         }
         if ($has('ads')) {
-            $l[] = '- [ ] `ARION.ads.load(...)` returns an active campaign for an ARION-routed placement, or an empty list without blocking the app.';
+            $l[] = '- [ ] Home screen renders `home_native` ARION ads when routed to `arion`; `ARION.ads.load("home_native")` returns an active campaign (or empty list without blocking) and records impression/click.';
             $l[] = '- [ ] Placements routed to `tapsell` remain handled by Tapsell only; no fake rewarded video or reward confirmation exists.';
         }
         if ($has('branding')) {
-            $l[] = '- [ ] ARION branding is visible in About/Settings with the exact mandatory attribution text `Powered by ARION` and no extra attribution lines.';
+            $l[] = '- [ ] ARION branding is visible in About/Settings with exact `Powered by ARION` and `ARION (Amiraligrr Resource & Intelligence Operations Network)` and no extra attribution lines.';
         }
         $l[] = '- [ ] Login with ARION (PKCE S256) opens the system browser, returns via `arion-' . strtolower((string) $app['package_name']) . '://oauth/callback`, and `ARIONIdentity.handleRedirect(intent)` completes sign-in.';
         $l[] = '- [ ] No OAuth client secret is embedded; only the public client key and public OAuth client_id are used.';
@@ -440,6 +442,7 @@ final class IntegrationDocService
         $l[] = '';
         $l[] = '---';
         $l[] = self::BRANDING_LINE_1;
+        $l[] = self::BRANDING_EXPANSION;
         $l[] = '';
         return implode("\n", $l);
     }

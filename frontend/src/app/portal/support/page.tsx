@@ -37,15 +37,17 @@ interface UploadItem {
 const ALLOWED_MIME = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"];
 const MAX_FILE = 2 * 1024 * 1024;
 
+type AttachmentErrorCode = "type" | "size" | "read";
+
 function readFileAttachment(file: File): Promise<{ filename: string; mime: string; size: number; data_base64: string }> {
   return new Promise((resolve, reject) => {
     const mime = file.type || "application/octet-stream";
     if (!ALLOWED_MIME.includes(mime)) {
-      reject(new Error("Only PNG, JPEG, WebP, PDF and plain text files are allowed."));
+      reject(new Error("type" satisfies AttachmentErrorCode));
       return;
     }
     if (file.size > MAX_FILE) {
-      reject(new Error("Each attachment must be 2 MB or smaller."));
+      reject(new Error("size" satisfies AttachmentErrorCode));
       return;
     }
     const reader = new FileReader();
@@ -54,7 +56,7 @@ function readFileAttachment(file: File): Promise<{ filename: string; mime: strin
       const base64 = result.includes(",") ? result.slice(result.indexOf(",") + 1) : result;
       resolve({ filename: file.name.slice(0, 180), mime, size: file.size, data_base64: base64 });
     };
-    reader.onerror = () => reject(new Error("Unable to read the selected file."));
+    reader.onerror = () => reject(new Error("read" satisfies AttachmentErrorCode));
     reader.readAsDataURL(file);
   });
 }
@@ -70,6 +72,8 @@ function AttachmentPicker({
   disabled?: boolean;
   label: string;
 }) {
+  const { lang } = useI18n();
+  const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const onFiles = async (files: FileList | null) => {
@@ -78,14 +82,21 @@ function AttachmentPicker({
     const next = [...items];
     for (const file of Array.from(files)) {
       if (next.length >= 3) {
-        setErr("You can attach at most 3 files.");
+        setErr(tx("You can attach at most 3 files.", "حداکثر می‌توانید ۳ فایل پیوست کنید."));
         break;
       }
       try {
         const read = await readFileAttachment(file);
         next.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, ...read });
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Unable to attach this file.");
+        const code = e instanceof Error ? e.message : "";
+        setErr(
+          code === "type"
+            ? tx("Only PNG, JPEG, WebP, PDF and plain text files are allowed.", "فقط فایل‌های PNG، JPEG، WebP، PDF و متن ساده مجاز هستند.")
+            : code === "size"
+              ? tx("Each attachment must be 2 MB or smaller.", "حجم هر پیوست باید حداکثر ۲ مگابایت باشد.")
+              : tx("Unable to attach this file.", "پیوست کردن این فایل ممکن نشد."),
+        );
       }
     }
     onChange(next);
@@ -100,12 +111,15 @@ function AttachmentPicker({
           multiple
           accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,image/png,image/jpeg,image/webp,application/pdf,text/plain"
           className="hidden"
+          disabled={disabled}
           onChange={(e) => void onFiles(e.target.files)}
         />
         <button type="button" disabled={disabled || items.length >= 3} onClick={() => inputRef.current?.click()} className="btn btn-secondary btn-sm gap-1.5">
           <Paperclip size={14} /> {label}
         </button>
-        <span className="text-[0.64rem] text-faint">PNG, JPEG, WebP, PDF, TXT · max 2 MB · up to 3</span>
+        <span className="text-[0.64rem] text-faint">
+          {tx("PNG, JPEG, WebP, PDF, TXT · max 2 MB · up to 3", "PNG، JPEG، WebP، PDF، TXT · حداکثر ۲ مگابایت · تا ۳ فایل")}
+        </span>
       </div>
       {items.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -114,7 +128,7 @@ function AttachmentPicker({
               {it.mime.startsWith("image/") ? <ImageIcon size={12} className="shrink-0 text-accent" /> : <FileText size={12} className="shrink-0 text-accent" />}
               <span className="max-w-[180px] truncate">{it.filename}</span>
               <span className="shrink-0 text-faint">{formatBytes(it.size)}</span>
-              <button type="button" onClick={() => onChange(items.filter((x) => x.id !== it.id))} className="ms-0.5 text-faint hover:text-bad" aria-label="Remove attachment">
+              <button type="button" onClick={() => onChange(items.filter((x) => x.id !== it.id))} className="ms-0.5 text-faint hover:text-bad" aria-label={tx("Remove attachment", "حذف پیوست")}>
                 <X size={12} />
               </button>
             </span>

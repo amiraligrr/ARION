@@ -15,6 +15,7 @@ export default function PortalPlayTimePage() {
   const { lang } = useI18n();
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
   const [days, setDays] = useState(30);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const activity = useApi<PortalActivity>("/me/activity", { days });
 
   const data = activity.data;
@@ -25,6 +26,16 @@ export default function PortalPlayTimePage() {
   const currentWeek = data?.weekly.current.usage_seconds ?? null;
   const previousWeek = data?.weekly.previous.usage_seconds ?? null;
   const weekDiff = currentWeek !== null && previousWeek !== null ? currentWeek - previousWeek : null;
+  const activeDays = data ? data.daily.filter((d) => (d.usage_seconds ?? 0) > 0) : [];
+  const activeDayCount = activeDays.length;
+  const averageActiveDay = data && activeDayCount > 0 ? Math.round((data.totals.usage_seconds ?? 0) / activeDayCount) : null;
+  const bestDay = activeDays.length > 0 ? activeDays.reduce((best, day) => ((day.usage_seconds ?? 0) > (best.usage_seconds ?? 0) ? day : best), activeDays[0]) : null;
+  const selectedEntry = data
+    ? data.daily.find((d) => d.date === selectedDate) ??
+      [...data.daily].reverse().find((d) => (d.usage_seconds ?? 0) > 0) ??
+      data.daily[data.daily.length - 1] ??
+      null
+    : null;
 
   return (
     <div>
@@ -116,18 +127,39 @@ export default function PortalPlayTimePage() {
               />
             ) : (
               <>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-2 whitespace-nowrap">
+                    <span className="text-xs font-semibold text-fg">{selectedEntry ? formatDateOnly(selectedEntry.date, lang) : "—"}</span>
+                    <span className="text-[0.64rem] text-muted">{tx("Selected day", "روز انتخاب‌شده")}</span>
+                  </div>
+                  <span className="tnum text-sm font-bold text-accent">
+                    {selectedEntry && (selectedEntry.usage_seconds ?? 0) > 0 ? formatDuration(selectedEntry.usage_seconds, lang) : tx("No play time", "بدون استفاده")}
+                  </span>
+                </div>
                 <div className="flex h-36 items-end gap-[2px] overflow-hidden rounded-2xl border border-line bg-input/40 px-2 pb-2 pt-4 sm:h-44">
                   {data.daily.map((d) => {
                     const seconds = d.usage_seconds ?? 0;
                     const h = Math.round((seconds / maxDaily) * 100);
                     const label = `${formatDateOnly(d.date, lang)}: ${seconds > 0 ? formatDuration(seconds, lang) : "—"}`;
+                    const selected = selectedEntry?.date === d.date;
                     return (
-                      <div key={d.date} className="group relative flex h-full flex-1 items-end" title={label}>
-                        <div
-                          className="w-full rounded-t-md bg-gradient-to-t from-violet-600/70 via-fuchsia-500/70 to-cyan-400/85 transition group-hover:from-violet-500 group-hover:to-cyan-300"
+                      <button
+                        key={d.date}
+                        type="button"
+                        aria-label={label}
+                        title={label}
+                        onClick={() => setSelectedDate(d.date)}
+                        className="group relative flex h-full min-w-0 flex-1 cursor-pointer items-end rounded-t-md focus-visible:outline-none"
+                      >
+                        <span
+                          className={`w-full rounded-t-md bg-gradient-to-t transition ${
+                            selected
+                              ? "from-violet-400 via-fuchsia-400 to-cyan-300 shadow-[0_0_18px_rgba(168,85,247,0.45)]"
+                              : "from-violet-600/70 via-fuchsia-500/70 to-cyan-400/85 opacity-80 group-hover:opacity-100 group-hover:from-violet-500 group-hover:to-cyan-300"
+                          }`}
                           style={{ height: `${seconds > 0 ? Math.max(4, h) : 0}%` }}
                         />
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -135,6 +167,20 @@ export default function PortalPlayTimePage() {
                   <span>{formatDateOnly(data.daily[0]?.date, lang)}</span>
                   <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-cyan-400" /> {tx("Play time", "زمان استفاده")}</span>
                   <span>{formatDateOnly(data.daily[data.daily.length - 1]?.date, lang)}</span>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  <div className="ds-glass-soft px-3 py-2.5">
+                    <div className="truncate whitespace-nowrap text-[0.6rem] text-faint">{tx("Active days", "روزهای فعال")}</div>
+                    <div className="tnum mt-0.5 truncate text-sm font-bold text-fg">{formatNumber(activeDayCount, lang)}</div>
+                  </div>
+                  <div className="ds-glass-soft px-3 py-2.5">
+                    <div className="truncate whitespace-nowrap text-[0.6rem] text-faint">{tx("Daily average", "میانگین روزانه")}</div>
+                    <div className="tnum mt-0.5 truncate text-sm font-bold text-fg">{averageActiveDay !== null ? formatDuration(averageActiveDay, lang) : "—"}</div>
+                  </div>
+                  <div className="ds-glass-soft px-3 py-2.5">
+                    <div className="truncate whitespace-nowrap text-[0.6rem] text-faint">{tx("Best day", "بهترین روز")}</div>
+                    <div className="tnum mt-0.5 truncate text-sm font-bold text-fg">{bestDay ? formatDuration(bestDay.usage_seconds, lang) : "—"}</div>
+                  </div>
                 </div>
               </>
             )}

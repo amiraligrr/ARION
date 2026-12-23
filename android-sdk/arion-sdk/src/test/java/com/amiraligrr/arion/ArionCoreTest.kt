@@ -127,6 +127,8 @@ class ArionCoreTest {
         assertEquals("Powered by ARION", ArionBranding.POWERED_BY)
         assertEquals("Powered by ARION", ArionBranding.COMPACT_LINE)
         assertEquals("Powered by ARION", ArionBranding.FULL_ATTRIBUTION)
+        assertEquals("Amiraligrr Resource & Intelligence Operations Network", ArionBranding.FULL_NAME)
+        assertEquals("ARION (Amiraligrr Resource & Intelligence Operations Network)", ArionBranding.EXPANDED)
     }
 
     @Test
@@ -271,7 +273,18 @@ class ArionCoreTest {
         assertEquals("Shiraz", user.city)
         assertEquals("+989121234567", user.phoneNumber)
         assertTrue(user.phoneVerified)
-        assertEquals("usr_1", user.mergedWithLink(JSONObject("""{"user_id":"usr_1","avatar_url":"/uploads/b.png"}""")).userId)
+        val linkedUser = user.mergedWithLink(JSONObject("""{"user_id":"usr_1","avatar_url":"/uploads/b.png"}"""))
+        assertEquals("usr_1", linkedUser.userId)
+        // The link response uses a relative avatar path; it must not overwrite the absolute OIDC picture.
+        assertEquals("https://arion.example/uploads/a.png", linkedUser.pictureUrl)
+        assertEquals(
+            "https://arion.example/api/v1/users/usr_1/avatar",
+            linkedUser.copy(pictureUrl = "/api/v1/users/usr_1/avatar").withAbsolutePictureUrl("https://arion.example").pictureUrl,
+        )
+        val userWithoutPicture = ArionUser.fromJson(JSONObject("""{"sub":"sub_nopic","name":"No Pic"}"""))
+        val linkedNoPic = userWithoutPicture.mergedWithLink(JSONObject("""{"user_id":"usr_2","avatar_url":"/uploads/b.png"}"""))
+        assertEquals("/uploads/b.png", linkedNoPic.pictureUrl)
+        assertEquals("https://arion.example/uploads/b.png", linkedNoPic.withAbsolutePictureUrl("https://arion.example").pictureUrl)
 
         val achievement = ArionAchievement.fromJson(
             JSONObject("""{"id":7,"code":"first","name":"First","description":"D","icon":"trophy","points":50,"scope":"application","app_id":"app_1","app_name":"Demo","unlocked":true,"unlocked_at":"2026-12-22 10:00:00","progress":{"current":1,"target":1}}""")

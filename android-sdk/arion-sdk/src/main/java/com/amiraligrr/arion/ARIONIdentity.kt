@@ -351,7 +351,7 @@ object ARIONIdentity {
                 return Result.failure(httpFailure(linkRes, "Unable to link this installation"))
             }
             val data = runCatching { JSONObject(linkRes.body ?: "{}").optJSONObject("data") }.getOrNull()
-            user = user.mergedWithLink(data?.optJSONObject("user"))
+            user = user.mergedWithLink(data?.optJSONObject("user")).withAbsolutePictureUrl(runtime.apiOrigin)
             if (user.subject.isBlank()) {
                 runtime.clearOAuthSession()
                 return Result.failure(ArionException("ARION returned an invalid profile response.", "invalid_response"))
@@ -376,7 +376,7 @@ object ARIONIdentity {
     @JvmStatic
     fun currentUser(): ArionUser? {
         val raw = ARION.runtime.oauthStore?.oauthUserJson ?: return null
-        return runCatching { parseStoredUser(JSONObject(raw)) }.getOrNull()
+        return runCatching { parseStoredUser(JSONObject(raw)).withAbsolutePictureUrl(ARION.runtime.apiOrigin) }.getOrNull()
     }
 
     @JvmStatic
@@ -400,6 +400,7 @@ object ARIONIdentity {
             val fresh = ArionUser.fromJson(JSONObject(res.body ?: "{}"))
             val merged = fresh.copy(
                 userId = fresh.userId ?: stored?.userId,
+                pictureUrl = fresh.pictureUrl ?: stored?.pictureUrl,
                 phoneNumber = fresh.phoneNumber ?: stored?.phoneNumber,
                 phoneVerified = fresh.phoneVerified || (stored?.phoneVerified == true),
                 role = if (fresh.claims.containsKey("role") || fresh.claims.containsKey("is_admin")) {
@@ -412,7 +413,7 @@ object ARIONIdentity {
                 } else {
                     stored?.isAdmin ?: fresh.isAdmin
                 },
-            )
+            ).withAbsolutePictureUrl(runtime.apiOrigin)
             if (merged.subject.isBlank()) return@runAsync Result.failure(ArionException("ARION returned an invalid profile response.", "invalid_response"))
             runtime.oauthStore?.oauthUserJson = merged.toJson().toString()
             Result.success(merged)

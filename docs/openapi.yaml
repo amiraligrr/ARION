@@ -468,7 +468,7 @@ paths:
               properties:
                 scopes:
                   type: array
-                  items: { type: string, enum: [events, sessions, users, records, errors, ads, all_data] }
+                  items: { type: string, enum: [events, sessions, users, records, errors, ads, test_data, all_data] }
                 confirm: { type: string, description: Exact package name }
       responses:
         '200': { $ref: '#/components/responses/Ok' }

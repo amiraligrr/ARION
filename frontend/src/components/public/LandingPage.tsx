@@ -1,17 +1,20 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
   Clock3,
   ExternalLink,
+  LayoutDashboard,
   LifeBuoy,
   Smartphone,
   Sparkles,
   Trophy,
   UserRound,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import type { PublicApp } from "@/lib/ecosystem-types";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -31,6 +34,8 @@ const CATEGORY_LABEL: Record<string, { en: string; fa: string }> = {
   education: { en: "Education", fa: "آموزشی" },
   finance: { en: "Finance", fa: "مالی" },
   entertainment: { en: "Entertainment", fa: "سرگرمی" },
+  health: { en: "Health", fa: "سلامت" },
+  social: { en: "Social", fa: "اجتماعی" },
   other: { en: "App", fa: "اپلیکیشن" },
 };
 
@@ -39,6 +44,15 @@ export function LandingPage() {
   const tx = (en: string, fa: string) => (lang === "fa" ? fa : en);
   const apps = useApi<{ items: PublicApp[] }>("/public/apps");
   const items = apps.data?.items ?? [];
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api<{ user: unknown }>("/account/me", { skipAuthEvent: true })
+      .then(() => { if (alive) setSignedIn(true); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
 
   const features = [
     {
@@ -83,13 +97,28 @@ export function LandingPage() {
               )}
             </p>
             <div className="mt-7 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center">
-              <Link href="/account/register/" className="btn btn-primary btn-lg justify-center gap-2">
-                {tx("Create your account", "ساخت حساب کاربری")}
-                <ArrowRight size={16} className="rtl:rotate-180" />
-              </Link>
-              <Link href="/account/login/" className="btn btn-secondary btn-lg justify-center">
-                {tx("Sign in", "ورود به حساب")}
-              </Link>
+              {signedIn ? (
+                <>
+                  <Link href="/portal/" className="btn btn-primary btn-lg justify-center gap-2">
+                    <LayoutDashboard size={17} />
+                    {tx("Open your portal", "ورود به پرونده کاربری")}
+                    <ArrowRight size={16} className="rtl:rotate-180" />
+                  </Link>
+                  <a href="#ecosystem" className="btn btn-secondary btn-lg justify-center">
+                    {tx("Explore applications", "مشاهده اپلیکیشن‌ها")}
+                  </a>
+                </>
+              ) : (
+                <>
+                  <Link href="/account/register/" className="btn btn-primary btn-lg justify-center gap-2">
+                    {tx("Create your account", "ساخت حساب کاربری")}
+                    <ArrowRight size={16} className="rtl:rotate-180" />
+                  </Link>
+                  <Link href="/account/login/" className="btn btn-secondary btn-lg justify-center">
+                    {tx("Sign in", "ورود به حساب")}
+                  </Link>
+                </>
+              )}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.68rem] text-muted">
               {[
@@ -119,6 +148,12 @@ export function LandingPage() {
                   "اپلیکیشن‌هایی که از حساب ARION شما استفاده می‌کنند.",
                 )}
               </p>
+              {items.length > 0 ? (
+                <span className="ds-chip mx-auto mt-3 w-fit gap-1.5">
+                  <span className="status-dot status-dot-ok" />
+                  {tx(`${items.length} covered app${items.length === 1 ? "" : "s"}`, `${items.length.toLocaleString("fa-IR")} اپلیکیشن تحت پوشش`)}
+                </span>
+              ) : null}
             </div>
 
             {apps.loading && !apps.data ? (
@@ -148,7 +183,7 @@ export function LandingPage() {
                       <div className="flex items-center gap-3.5">
                         <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-line/70 bg-input">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={app.icon_url} alt={app.name} className="h-full w-full object-cover" />
+                          <img src={app.icon_url} alt={app.name} loading="lazy" className="h-full w-full object-cover" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <h3 className="truncate text-[0.95rem] font-semibold text-fg">{app.name}</h3>
