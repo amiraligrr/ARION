@@ -56,7 +56,7 @@ interface PortalNavItem {
 
 const PORTAL_NAV: PortalNavItem[] = [
   { href: "/portal/", labelEn: "Overview", labelFa: "نمای کلی", shortEn: "Overview", shortFa: "کلی", icon: LayoutDashboard, primary: true },
-  { href: "/portal/apps/", labelEn: "Connected apps", labelFa: "اپ‌های متصل", shortEn: "Apps", shortFa: "اپ‌ها", icon: Smartphone, primary: true },
+  { href: "/portal/apps/", labelEn: "Connected apps", labelFa: "اپ‌های متصل", shortEn: "Apps", shortFa: "اپ‌ها", icon: Smartphone },
   { href: "/portal/activity/", labelEn: "Play time", labelFa: "زمان استفاده", shortEn: "Play time", shortFa: "زمان", icon: Clock3, primary: true },
   { href: "/portal/achievements/", labelEn: "Achievements", labelFa: "دستاوردها", shortEn: "Awards", shortFa: "دستاورد", icon: Trophy, primary: true },
   { href: "/portal/points/", labelEn: "Points", labelFa: "امتیازها", shortEn: "Points", shortFa: "امتیاز", icon: Coins },
