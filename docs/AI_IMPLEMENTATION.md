@@ -18,11 +18,16 @@ Ask for (or read from the ARION dashboard → **API & SDK** / generated instruct
 
 If the owner can open the dashboard, the fastest path is **Applications → app → AI integration instructions → Download .md**. That generated file reflects the live configuration. This guide is the generic version.
 
-> **Security rules (non-negotiable)**
-> - Only ever embed the public client key. Owner sessions, admin tokens, database credentials and `.env` values must never appear in an Android project, its resources, logs or version control.
+> Read [`docs/INTEGRATION_RULES.md`](INTEGRATION_RULES.md) for the full canonical rulebook. This guide is the step-by-step implementation companion.
+>
+> **Security & ecosystem rules (non-negotiable)**
+> - Only ever embed the public client key. Owner sessions, owner cookies/CSRF tokens, admin tokens, database credentials, OAuth client secrets and `.env` values must never appear in an Android project, its resources, logs, exports or version control.
 > - Never call `/api/v1/apps`, `/api/v1/config`, `/api/v1/schemas`, `/api/v1/records` or any non-`/sdk/*` admin endpoint from the app.
-> - Never implement public registration, subscriptions or customer accounts — ARION has one private owner.
+> - Never implement public owner registration, subscriptions, billing or customer tenants — ARION has one private owner; ARION end-user accounts are separate.
 > - Tapsell remains an independent SDK. Never fake a Tapsell rewarded video or reward confirmation. Placements routed to `tapsell` are handled only by Tapsell; placements routed to `arion` use `ARION.ads.load(...)`.
+> - Keep `autoTrackAppOpen = true` and `autoTrackSessions = true`. Apps with their own server/backend/sub-admin must keep their own logs **and** mirror daily `app_open` to ARION (`/sdk/app-open` or SDK) and support Login with ARION.
+> - Branding must be exactly `Powered by ARION` (via `ARIONBrandingView`). App UI/footer must not add founder/company/made-by/made-with/AppFactory attribution lines.
+> - Banned ARION accounts are blocked across **all** ARION-covered apps (`403 account_banned` with reason/expiry/support info); never bypass. Timed bans lift automatically.
 
 ## 1. Inspect the host project
 
@@ -108,7 +113,7 @@ ARION.flush() // optional: request immediate upload; uploads also happen automat
 - Event names must be `lower_snake_case` (2–64 chars, start with a letter). Standard events: `app_open`, `app_close`, `session_start`, `session_end`, `screen_view`, `button_click`, `ad_view`, `ad_click`, `purchase`, `feature_used`. Custom names are allowed.
 - Properties must be a map of primitives/collections; serialized size ≤ 8 KB. Oversized properties are dropped — the event is still sent.
 - Offline: events are queued in SQLite, retried with exponential backoff (2s → 15min cap), trimmed to 500 by default, and delivered in batches of ≤ 50. Failures never crash the app.
-- **Apps with their own backend / sub-admin panel:** keep your own server logs, but also mirror the ARION-required logs. Daily app opens must be recorded in ARION as `app_open` events; the Android SDK does this automatically (`autoTrackAppOpen = true`, `autoTrackSessions = true` — do not disable them). Web/own-server apps must call `POST /api/v1/sdk/app-open` with `X-ARION-Key` (or `POST /api/v1/sdk/events`) for every open so ARION Analytics counts daily app opens and active users. These apps must also support **Login with ARION** (OAuth 2.0 Authorization Code + PKCE S256, verify `id_token` against JWKS, link the installation with `/sdk/identity/link`) in addition to their own auth. Records (`/sdk/records`) are required for app action history.
+- **Apps with their own backend / sub-admin panel:** keep your own server logs and auth, **and additionally** mirror the ARION-required logs. Daily app opens must be recorded in ARION as `app_open` events; the Android SDK does this automatically (`autoTrackAppOpen = true`, `autoTrackSessions = true` — do not disable them). Web/own-server apps must call `POST /api/v1/sdk/app-open` with `X-ARION-Key`, a stable `installation_id` (6–80 chars `[A-Za-z0-9._:-]`) and an idempotent `event_id` (reuse on retries) for every open, or `POST /api/v1/sdk/events` for batches, so ARION Analytics counts daily app opens and active users. Sessions/play time (`session_start`/`session_end`), screen views (`screen_view`/`ARION.screen`), key actions (`feature_used`/custom) and validated records (`ARION.record` / `/sdk/records`, e.g. `app_action`) are also required. These apps must also support **Login with ARION** (OAuth 2.0 Authorization Code + PKCE S256, verify RS256 `id_token` against `/oauth/jwks` with exact `iss`/`aud`/`exp`/`nonce`, link the installation with `/sdk/identity/link` using the access bearer + `X-ARION-Key`) in addition to their own auth, and enforce ARION bans (`403 account_banned`). Never duplicate manual `app_open` events in SDK apps.
 
 ### 4.2 `records` — dynamic records
 
@@ -145,7 +150,11 @@ ARION.config.refresh { result -> /* updated or cached config remains active */ }
 ```
 
 - Cached config is loaded synchronously from disk and works offline. Refresh uses `ETag`/`If-None-Match`.
-- If `maintenance_mode` is true, show a maintenance screen with `maintenance_message`; keep any existing safe behaviour.
+- If `maintenance_mode` is true, show a maintenance notice/screen with `maintenance_message`; keep any existing safe behaviour.
+- When the app stores user data and `ARIONIdentity.isSignedIn()` is true, optional app-scoped cloud sync can use `ARIONIdentity.syncCloud(payloadJson)` with `{"since": n, "changes":[{"collection","item_id","data","deleted","updated_at"}]}` (ms `updated_at`, ≤100 changes, ≤64 KB/item, ≤5000 items/user). Conflicts are returned; never block local storage.
+- Signed-in apps should expose support ticket submission (`ARIONIdentity.submitSupportTicket`) and links to the ARION portal (`/portal/`); only accounts with `isAdmin`/`role == "admin"` get the owner console link (`/owner/`).
+
+> **Bans are global across all ARION-covered apps.** Owner bans set `403 account_banned` on login/API/OAuth with `{ban:{reason,permanent,banned_until,banned_at}, ban_token, support:true}`; timed bans lift automatically. ARION web flows show a dedicated ban page (banned from all apps, reason, permanent/timed expiry, support appeal form). Apps must stop using the banned account, display the ban reason/expiry/support path and never bypass revocation.
 
 ### 4.4 `our_apps` — official catalog
 
@@ -212,7 +221,9 @@ val branding = ARIONBrandingView(this).apply {
 aboutContainer.addView(branding)
 ```
 
-Do not translate, shorten or rewrite the attribution. Do not place a large banner on every screen.
+Do not translate, shorten or rewrite the attribution. Do not place a large banner on every screen. App UI/footer attribution must contain **only** `Powered by ARION`: remove any founder/company/made-by/made-with/AppFactory lines.
+
+Branding must remain reachable in About/Settings as the `FULL` variant even if Remote Config changes other variants/footers.
 
 ### 4.7 `error_reports` — handled exceptions
 
@@ -227,7 +238,7 @@ Reports are asynchronous and idempotent (`error_uid`). Never report secrets or p
 
 ### 4.8 Login with ARION (`ARIONIdentity`) — available for every connected app
 
-> Newer SDK builds also include `ARIONIdentity.syncCloud(...)` (app-scoped cloud sync, `cloud_sync` module), `setFeaturedAchievements(...)` (profile showcase), support thread helpers (`getSupportTicket`, `replySupportTicket`, attachments on `submitSupportTicket`) and `getLeaderboard(period, appId)`. See `docs/SDK_DOCUMENTATION.md` §3.
+> Newer SDK builds also include `ARIONIdentity.syncCloud(...)` (app-scoped cloud sync, `cloud_sync` module), `setFeaturedAchievements(...)` (profile showcase), support thread helpers (`getSupportTicket`, `replySupportTicket`, attachments on `submitSupportTicket`) and `getLeaderboard(period, appId)`. Signed-in `ArionUser` exposes `role` (`user|admin`) and `isAdmin`; admin only unlocks an in-app badge/console link and never grants owner API access. See [`docs/SDK_DOCUMENTATION.md`](SDK_DOCUMENTATION.md) §3 and [`docs/INTEGRATION_RULES.md`](INTEGRATION_RULES.md).
 
 ARION provides a central user account (phone + OTP) and OAuth 2.0 Authorization Code + PKCE S256 login. Never build your own ARION phone/password form or embed an OAuth client secret. Login is enabled by the per-app Remote Config key `identity_login_enabled` (default true) and advertised through `/sdk/connect` (`oauth` block).
 
@@ -311,6 +322,25 @@ Rules:
 - Phone number is only returned when the user grants the `phone` scope; request it only when the app truly needs it. `sub` is pairwise per app — do not expect the same `sub` across apps.
 - Use the generated redirect scheme from `/sdk/connect` (`oauth.redirect_uris`); do not invent arbitrary redirect URIs. Owner can edit allowed redirect URIs/scopes at `/owner/sso`.
 - If `ARIONIdentity.login` fails with `identity_disabled` or `identity_unavailable`, hide or disable the login action gracefully instead of blocking the app.
+- If an ARION account is banned (`403 account_banned`), stop using cached tokens/privileged state, display the reason/expiry/support path and keep the ban page/support appeal accessible.
+- Signed-in users can open the ARION portal (`/portal/`), submit support tickets in-app, and load `/me/achievements` + `/me/points`; admin accounts (`isAdmin`) get an extra link to `/owner/`.
+- Never build a custom ARION phone/password/OTP form inside the app; all ARION sign-in happens on ARION's own browser pages through PKCE.
+
+
+## 4.9 Strict integration rulebook & AppFactory contract
+
+Read [`INTEGRATION_RULES.md`](INTEGRATION_RULES.md) for the complete canonical rulebook. Minimum acceptance gates:
+
+1. **Secrets:** only `arion_pk_…` + public OAuth `client_id` in the app; no owner/admin/DB/OAuth-secret values anywhere.
+2. **Daily opens:** SDK auto `app_open`/`app_close`/`session_start`/`session_end` enabled (never disabled or duplicated); own-server/web opens additionally mirrored to `/sdk/app-open` with stable `installation_id` + idempotent `event_id`.
+3. **Records:** key actions recorded as validated records (`app_action` for AppFactory apps: `action` required ≤64, `target` optional ≤120, `metadata` optional JSON); never crash/block UI on failure.
+4. **Identity:** Login with ARION OAuth Authorization Code + PKCE S256 only, exact redirect `arion-<package>://oauth/callback`, `singleTask`, `handleRedirect` in `onCreate`/`onNewIntent`, `/sdk/identity/link` after login, rotating refresh tokens, logout unlink/revoke. Never a custom ARION password form or client secret.
+5. **Own-server apps:** keep own logs/auth **plus** daily `app_open`, sessions, events, records, Login with ARION + linking, and ban enforcement.
+6. **Bans:** `403 account_banned` blocks the account across all ARION-covered apps; show reason, permanent/timed expiry and support appeal path; timed bans lift automatically.
+7. **Branding:** exact `Powered by ARION` via `ARIONBrandingView` in About/Settings; app UI/footer contains only `Powered by ARION` (no extra founder/company/made-by/AppFactory lines).
+8. **Remote config & offline:** safe defaults, cached offline, maintenance notice, ARION ads only for `arion` placements, Tapsell untouched, app works in airplane mode and without an ARION account.
+9. **AppFactory-generated apps:** preserve `AppFactoryApp`, `MainActivity` redirect/intro/theme, `ArionAccountCard` (login/avatar/points/role/portal/admin links/logout/branding), `ArionSupportCard`, `ArionMaintenanceNotice`, optional `ArionAdSlot`, `ArionCloudSync`, Lucky Glass / Aurora Violet-Cyan theme, package/applicationId and exact manifest scheme. AppFactory auto-registers the app, ensures OAuth redirect, required modules (`analytics, records, remote_config, branding, error_reports, cloud_sync`) and `app_action` schema, injects only the public key into BuildConfig and exports `ARION_INTEGRATION.md` + `metadata.json` (no secrets/keys).
+10. **Single owner / no SaaS:** no public owner signup, subscriptions, billing, plans, or tenants.
 
 ## 5. Java interop
 
@@ -354,6 +384,9 @@ ARIONIdentity.handleRedirect(intent);
 - [ ] `ARION.ads.load` returns a campaign for an `arion`-routed placement, or fails gracefully; Tapsell placements are untouched.
 - [ ] About / Settings screen shows the exact mandatory ARION attribution.
 - [ ] Login with ARION opens the browser with PKCE S256, returns via `arion-<packageName>://oauth/callback`, and `ARIONIdentity.handleRedirect(intent)` completes sign-in and links the installation.
+- [ ] Signed-in profile exposes avatar/name/role; admin accounts show the owner console link; portal + support ticket flows work; logout unlinks and revokes tokens.
+- [ ] App UI shows only exact `Powered by ARION` attribution (no extra founder/made-by/AppFactory lines).
+- [ ] Own-server apps mirror daily `app_open` idempotently and handle `403 account_banned` by blocking access with reason/expiry/support path.
 - [ ] `ARIONIdentity.getAchievements` / `getPoints` return server data after sign-in, and `logout` unlinks + revokes tokens.
 - [ ] `grep`/search confirms no owner/admin secret or OAuth client secret exists anywhere in the app or repo.
 

@@ -12,6 +12,7 @@ final class DocsService
     /** Documentation catalog (slug => metadata + filename). */
     public const CATALOG = [
         ['slug' => 'ai-implementation', 'title' => 'AI Implementation Guide', 'file' => 'AI_IMPLEMENTATION.md', 'category' => 'AI Integration', 'description' => 'How an AI coding agent integrates ARION into an existing Android application.'],
+        ['slug' => 'integration-rules', 'title' => 'Integration Guide & Strict Rulebook', 'file' => 'INTEGRATION_RULES.md', 'category' => 'AI Integration', 'description' => 'Canonical strict rulebook for every ARION-connected app, including own-server apps, Login with ARION, bans, branding and AppFactory.'],
         ['slug' => 'getting-started', 'title' => 'Getting Started', 'file' => 'getting-started.md', 'category' => 'Basics', 'description' => 'Install ARION locally or in production and connect your first app.'],
         ['slug' => 'android-sdk-setup', 'title' => 'Android SDK Setup', 'file' => 'android-sdk-setup.md', 'category' => 'Android SDK', 'description' => 'Gradle integration, initialization, modules and offline behaviour.'],
         ['slug' => 'authentication', 'title' => 'Authentication', 'file' => 'authentication.md', 'category' => 'Security', 'description' => 'Owner sessions, CSRF protection and public client key authentication.'],

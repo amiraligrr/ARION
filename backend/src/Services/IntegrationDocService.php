@@ -323,6 +323,8 @@ final class IntegrationDocService
         $l[] = '';
         $l[] = 'The SDK exchanges the authorization code, stores rotating refresh tokens in private SharedPreferences, links this installation to the ARION account, and never embeds a client secret (all ARION Android clients are public clients). Scopes supported: `openid`, `profile`, `profile:city`, `phone`. The app only receives the claims the user consented to.';
         $l[] = '';
+        $l[] = 'Signed-in `ArionUser` includes `role` (`user` or `admin`) and `isAdmin`. The admin role only unlocks an in-app badge/console link (`/owner/`); it never grants owner API access from the app. Signed-in apps can also show the ARION portal link (`/portal/`), submit support tickets via `ARIONIdentity.submitSupportTicket(...)`, and optionally use app-scoped cloud sync (`ARIONIdentity.syncCloud(payloadJson)` for signed-in users; payload `{since, changes:[{collection,item_id,data,deleted,updated_at}]}` with millisecond timestamps, max 100 changes, 64 KB/item, 5000 items/user; conflicts returned, local storage never blocked).';
+        $l[] = '';
         $l[] = '### 4.9 Apps with their own backend, admin panel or sub-admin (required ARION logging & login)';
         $l[] = '';
         $l[] = 'If this application has its own server, sub-admin panel or database, **keep your own logs as before — and additionally send the ARION-required logs below**. ARION must receive its own copy of usage data; do not only store it on your server.';
@@ -355,6 +357,28 @@ final class IntegrationDocService
         $l[] = '';
         $l[] = '**Login with ARION is required too.** Apps with their own server/admin must support ARION account login in addition to their own auth if present: use OAuth 2.0 Authorization Code + PKCE S256 (`/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/jwks`, issuer `' . $baseUrl . '`), verify the RS256 `id_token` against JWKS and exact `redirect_uri`/`aud`/`nonce`, and link the installation with the access token (`POST /sdk/identity/link`) so events and records attribute to the ARION account. Never collect or store ARION passwords and never embed a client secret in a public app.';
         $l[] = '';
+        $l[] = 'On every app launch from an own server/web shell that cannot use the Android SDK, also send the daily open event to `POST ' . $baseUrl . '/sdk/app-open` with a stable `installation_id`, an idempotent `event_id`, `occurred_at`, `platform`, `app_version` and optional `properties`. Retries must reuse the same `event_id` so opens never double-count.';
+        $l[] = '';
+        $l[] = '### 4.10 Strict ecosystem rules (all apps, including generated and own-server apps)';
+        $l[] = '';
+        $l[] = '- **Secrets:** only the public client key `' . $apiKey . '` and public OAuth client_id belong in an app. Never embed owner credentials/sessions/cookies/CSRF tokens, admin tokens, DB credentials, `.env` values or an OAuth client secret. Never add public owner signup, subscriptions, billing or tenants.';
+        $l[] = '- **Daily opens & sessions:** keep `autoTrackAppOpen = true` and `autoTrackSessions = true`; the SDK emits `app_open`, `app_close`, `session_start` and `session_end` automatically. Do not disable them and do not emit duplicate manual `app_open` events in SDK apps. Own-server/web opens must also mirror to `/sdk/app-open` in addition to keeping their own server logs.';
+        $l[] = '- **Key actions:** record meaningful actions (e.g. create/save/delete/complete/purchase/support) with `ARION.record("app_action", mapOf("action" to "...", "target" to "...", "metadata" to mapOf(...)))` inside `runCatching`; never block or crash UI. AppFactory ensures the `app_action` schema (`action` string required indexed max 64, `target` optional max 120, `metadata` optional JSON).';
+        $l[] = '- **Login with ARION:** required in every connected app (and in addition to own auth for own-server apps). Keep the redirect intent-filter scheme exact, forward `onCreate`/`onNewIntent` to `ARIONIdentity.handleRedirect(intent)`, never build a custom ARION phone/password form, never bypass PKCE S256, never accept unregistered redirect URIs.';
+        $l[] = '- **Branding:** the exact text `Powered by ARION` via `ARIONBrandingView` must always be reachable in About/Settings. Do not translate/shorten/rewrite it. App UI/footer must contain only `Powered by ARION` as attribution: no founder, company, made-by, made-with, AppFactory or similar extra lines.';
+        $l[] = '- **Remote config & offline:** read `maintenance_mode`, `maintenance_message`, `feature_flags.*`, `branding.*`, `ad_placements` and `ads_enabled` with safe defaults; the app must launch and work in airplane mode and without an ARION account. Cached config is used offline.';
+        $l[] = '- **Support/portal/cloud sync:** signed-in apps can show portal/admin links (admin link only when `isAdmin`), submit support tickets, and optionally sync local-first data via `ARIONIdentity.syncCloud`. Failures are best-effort and non-blocking.';
+        $l[] = '- **Ads:** ARION internal ads are only loaded for placements routed to `arion`; if unavailable/empty continue normally. Tapsell placements remain Tapsell-only and rewards are never faked.';
+        $l[] = '- **Own-server/admin:** keep your own logs and auth, but ARION requirements are additional and mandatory (daily `app_open`, sessions, key events, records, Login with ARION + linking, and ban enforcement).';
+        $l[] = '';
+        $l[] = '### 4.11 Bans, account status and global enforcement';
+        $l[] = '';
+        $l[] = 'Owner bans on an ARION account apply across **all** ARION-covered apps, not only the app where the issue occurred. Timed bans lift automatically at `ban_until`.';
+        $l[] = '';
+        $l[] = 'Login/API/OAuth reject banned accounts with HTTP `403` and code `account_banned`; details include `{ban:{reason,permanent,banned_until,banned_at}, ban_token, support:true}`. ARION web flows show a dedicated ban page stating the account is banned from all apps, the admin-written reason, permanent vs timed duration/expiry, and a support appeal form.';
+        $l[] = '';
+        $l[] = 'Connected apps must stop using the banned account (do not silently fall back to cached privileged state), surface the ban reason/expiry/support path clearly, and never bypass revocation. Support appeals can be submitted via the ARION support flow.';
+        $l[] = '';
         $l[] = '## 5. Java usage';
         $l[] = '';
         $l[] = '```java';
@@ -378,6 +402,9 @@ final class IntegrationDocService
         $l[] = '- All analytics and record calls must be fire-and-forget from the UI thread perspective: never block the UI or crash the host app when ARION is unavailable.';
         $l[] = '- Tapsell remains an independent SDK. ARION never replaces Tapsell banners, rewarded videos or reward verification.';
         $l[] = '- For Login with ARION, never embed an OAuth client secret, never bypass PKCE S256, and never accept tokens over an unverified redirect URI. Only call ARION identity endpoints through the SDK (or a vetted OAuth library).';
+        $l[] = '- Never disable `autoTrackAppOpen`/`autoTrackSessions`; own-server launches must mirror daily `app_open` via `/sdk/app-open` in addition to own logs.';
+        $l[] = '- Never add extra attribution lines in the app UI; only exact `Powered by ARION` via `ARIONBrandingView` is allowed.';
+        $l[] = '- Banned accounts (`403 account_banned`) must be blocked with the ban reason/expiry/support path; never bypass ARION revocation.';
         $l[] = '';
         $l[] = '## 7. Verification checklist';
         $l[] = '';
@@ -389,9 +416,11 @@ final class IntegrationDocService
             $l[] = '- [ ] After using the app, events (`app_open`, `session_start`, `screen_view`, …) appear under Analytics / Events and the installation appears under Users & Sessions.';
         }
         if ($has('records')) {
-            $l[] = '- [ ] At least one `ARION.record(...)` call is accepted (HTTP 200 accepted=1) and the record appears in Dynamic Data → Record Explorer.';
+            $l[] = '- [ ] At least one `ARION.record(...)` call is accepted (HTTP 201) and the record appears in Dynamic Data → Record Explorer; generated apps record key actions as `app_action`.';
         }
-        $l[] = '- [ ] If this app has its own server/admin panel: daily `app_open` events appear in ARION Analytics in addition to the app\'s own logs, and Login with ARION works and links the installation to the ARION account.';
+        $l[] = '- [ ] If this app has its own server/admin panel: daily `app_open` events appear in ARION Analytics in addition to the app\'s own logs (idempotent `/sdk/app-open` or SDK), and Login with ARION works and links the installation to the ARION account.';
+        $l[] = '- [ ] Banned-account responses (`403 account_banned`) are handled by stopping access and showing the reason/expiry/support path.';
+        $l[] = '- [ ] App UI shows only exact `Powered by ARION` attribution (no extra founder/made-by/AppFactory lines).';
         if ($has('our_apps')) {
             $l[] = '- [ ] `ARION.apps.getAll` returns the catalog (or the cached catalog when offline).';
         }
@@ -403,7 +432,7 @@ final class IntegrationDocService
             $l[] = '- [ ] Placements routed to `tapsell` remain handled by Tapsell only; no fake rewarded video or reward confirmation exists.';
         }
         if ($has('branding')) {
-            $l[] = '- [ ] ARION branding is visible in About/Settings with the exact mandatory attribution text.';
+            $l[] = '- [ ] ARION branding is visible in About/Settings with the exact mandatory attribution text `Powered by ARION` and no extra attribution lines.';
         }
         $l[] = '- [ ] Login with ARION (PKCE S256) opens the system browser, returns via `arion-' . strtolower((string) $app['package_name']) . '://oauth/callback`, and `ARIONIdentity.handleRedirect(intent)` completes sign-in.';
         $l[] = '- [ ] No OAuth client secret is embedded; only the public client key and public OAuth client_id are used.';

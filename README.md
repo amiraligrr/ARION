@@ -465,12 +465,13 @@ Details: [`docs/SDK_DOCUMENTATION.md`](docs/SDK_DOCUMENTATION.md) · [`docs/andr
 ## AI-first documentation
 
 - [`docs/AI_IMPLEMENTATION.md`](docs/AI_IMPLEMENTATION.md) — exact step-by-step instructions for AI coding agents integrating ARION into an existing Android app (including Login with ARION).
+- [`docs/INTEGRATION_RULES.md`](docs/INTEGRATION_RULES.md) — canonical strict integration guide & rulebook for every ARION-covered app, own-server apps, bans, branding and AppFactory-generated apps.
 - **Generate AI Integration Instructions** in the dashboard (Apps → application → Generate AI instructions) produces an application-specific Markdown guide containing the App ID, public client API key, Base URL, SDK version, enabled modules, OAuth redirect URI/client id, schema-specific `ARION.record` snippets, placement routing, branding requirements, identity login snippet, security rules and a verification checklist. It never includes owner credentials or server secrets.
 - **Integration verification** in the dashboard compares enabled modules against the modules reported by the latest SDK connection and shows verified vs pending modules, SDK/app versions, last seen time and connection history.
 
 Documentation set in [`docs/`](docs/):
 
-`UPGRADE_AUDIT.md`, `ARCHITECTURE.md`, `IDENTITY_AND_SSO.md`, `SDK_DOCUMENTATION.md`, `SECURITY.md`, `AI_IMPLEMENTATION.md`, `getting-started.md`, `android-sdk-setup.md`, `authentication.md`, `analytics.md`, `event-tracking.md`, `dynamic-records.md`, `schema-management.md`, `users-and-sessions.md`, `our-apps.md`, `internal-ads.md`, `remote-config.md`, `branding.md`, `error-codes.md`, `api-reference.md`, `kotlin-examples.md`, `java-examples.md`, `sample-android-project.md`, `troubleshooting.md`, `security-guidelines.md`, `metrics-definitions.md`, `database.md`, `deployment.md`, `backup-recovery.md`, `testing.md`, `openapi.yaml`.
+`UPGRADE_AUDIT.md`, `ARCHITECTURE.md`, `INTEGRATION_RULES.md`, `IDENTITY_AND_SSO.md`, `SDK_DOCUMENTATION.md`, `SECURITY.md`, `AI_IMPLEMENTATION.md`, `getting-started.md`, `android-sdk-setup.md`, `authentication.md`, `analytics.md`, `event-tracking.md`, `dynamic-records.md`, `schema-management.md`, `users-and-sessions.md`, `our-apps.md`, `internal-ads.md`, `remote-config.md`, `branding.md`, `error-codes.md`, `api-reference.md`, `kotlin-examples.md`, `java-examples.md`, `sample-android-project.md`, `troubleshooting.md`, `security-guidelines.md`, `metrics-definitions.md`, `database.md`, `deployment.md`, `backup-recovery.md`, `testing.md`, `openapi.yaml`.
 
 ---
 

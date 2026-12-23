@@ -284,12 +284,23 @@ val appId = ARION.appId()
 
 ## 3.5 Apps with their own backend / sub-admin panel
 
-If the app already has its own server, admin panel or sub-admin, keep those logs — and **also record the ARION-required logs**:
+If the app already has its own server, admin panel or sub-admin, keep those logs and auth — and **also record the ARION-required logs**. The canonical strict rulebook is [`INTEGRATION_RULES.md`](INTEGRATION_RULES.md).
 
-- Daily app opens: the standard `app_open` event. The SDK sends it automatically from `ARIONConfig.autoTrackAppOpen` (default `true`) and `autoTrackSessions` (sessions / play time). Do not disable these.
-- Own-server/web launches without the SDK: `POST /api/v1/sdk/app-open` with `X-ARION-Key` and JSON `{ "installation_id": "stable-id", "event_id": "optional-idempotency-key", "occurred_at": "2026-01-01T12:00:00Z", "platform": "android", "app_version": "2.0.0", "properties": { "source": "own-server" } }`. Batches use `POST /api/v1/sdk/events` with `events: [{ id, name, timestamp, properties }]`.
-- App action history: `ARION.record(schema, data)` / `POST /api/v1/sdk/records`.
-- **Login with ARION** must also be supported: OAuth 2.0 Authorization Code + PKCE S256 (`/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/jwks`), verify the RS256 `id_token`, and link the installation (`POST /api/v1/sdk/identity/link` with the access token) so events and records attribute to the ARION account. Never collect ARION passwords and never embed a client secret in a public app.
+- Daily app opens: the standard `app_open` event. The SDK sends it automatically from `ARIONConfig.autoTrackAppOpen` (default `true`) and `autoTrackSessions` (sessions / play time). Do not disable these and do not emit duplicate manual `app_open` events in SDK apps.
+- Own-server/web launches without the SDK: `POST /api/v1/sdk/app-open` with `X-ARION-Key` and JSON `{ "installation_id": "stable-id", "event_id": "idempotency-key", "occurred_at": "2026-01-01T12:00:00Z", "platform": "android", "app_version": "2.0.0", "properties": { "source": "own-server" } }`. `installation_id` is 6–80 chars `[A-Za-z0-9._:-]`; retries must reuse the same `event_id` so opens never double-count. Batches use `POST /api/v1/sdk/events` with `events: [{ id, name, timestamp, properties }]`.
+- Sessions/play time (`session_start`/`session_end`), screens/actions (`screen_view`, `feature_used`/custom events) and validated records (`ARION.record` / `POST /api/v1/sdk/records`, e.g. `app_action`) are also required.
+- **Login with ARION** must also be supported in addition to own auth: OAuth 2.0 Authorization Code + PKCE S256 (`/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/jwks`), verify RS256 `id_token` signature/`kid`/`iss`/`aud`/`exp`/`nonce`, and link the installation (`POST /api/v1/sdk/identity/link` with the access token + `X-ARION-Key`) so events and records attribute to the ARION account. Never collect ARION passwords and never embed a client secret in a public app.
+- **Bans:** ARION bans apply to all ARION-covered apps. Handle `403 account_banned` (details `{ban:{reason,permanent,banned_until,banned_at}, ban_token, support:true}`) by stopping access, showing reason/expiry/support path, and never bypassing revocation. Timed bans lift automatically.
+
+## 3.6 AppFactory-generated apps and strict ecosystem rules
+
+- **Only** the public client key (`arion_pk_…`), App ID and public OAuth client_id are embedded. Owner credentials, cookies/CSRF, admin tokens, DB secrets and OAuth client secrets never appear in app source/resources/BuildConfig/logs/APK/exports.
+- Keep `AppFactoryApp` (`ARION.initialize` once with `autoTrackAppOpen = true`, `autoTrackSessions = true`), `MainActivity` (AppIntro, theme persistence, `ARIONIdentity.handleRedirect` in `onCreate`/`onNewIntent`), exact manifest intent-filter `arion-<package>://oauth/callback` + `singleTask`.
+- Keep `ArionAccountCard` (Login with ARION, avatar/name/points, admin badge + owner link only for `isAdmin`, portal link, logout, official `ARIONBrandingView`), `ArionSupportCard`, `ArionMaintenanceNotice`, optional `ArionAdSlot("home_native")`, `ArionCloudSync`, `ArionBrand` and Lucky Glass / Aurora Violet-Cyan theme files.
+- Track screens/actions (`ARION.screen`/`ARION.track`) and record key actions as `app_action` records (`action` required indexed ≤64, `target` optional ≤120, `metadata` optional JSON) inside `runCatching`.
+- Branding app UI/footer attribution is **only** exact `Powered by ARION`; no founder/company/made-by/made-with/AppFactory extra lines.
+- App works offline and without an ARION account; Remote Config/Ads/Sync failures are silent/non-blocking; Tapsell placements remain Tapsell-only.
+- AppFactory auto-registers/reuses one ARION app per package, ensures OAuth redirect URI, required modules (`analytics, records, remote_config, branding, error_reports, cloud_sync`), `app_action` schema, injects only the public key into BuildConfig, and exports `ARION_INTEGRATION.md` + `metadata.json` without keys/secrets.
 
 ## 4. Branding (`ARIONBrandingView`)
 
@@ -306,6 +317,8 @@ Variants: `FULL`, `COMPACT`, `LOGO`; themes: `AUTO`, `DARK`, `LIGHT`. Exact mand
 ```text
 Powered by ARION
 ```
+
+The attribution is exact and mandatory — never translate, shorten or rewrite it. App UI/footer must contain only `Powered by ARION` as attribution (no founder/company/made-by/AppFactory lines). Keep the `FULL` variant reachable in About/Settings.
 
 ## 5. Reliability & privacy
 
